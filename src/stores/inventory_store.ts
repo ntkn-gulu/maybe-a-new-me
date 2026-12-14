@@ -3,19 +3,23 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import {
     addChests,
+    addSessionShards,
     buyWithShards,
     createInventory,
     equipItem,
+    forgeTarget,
+    getForgeTarget,
     getOwnedSet,
     getBatchSize,
     openChestBatch,
     rewardKeptDay,
     sanitizeEquipped,
+    setForgeTarget,
     type ChestBatch,
     type Inventory,
 } from '../core/inventory';
 import { EMPTY_PITY, type ExchangeResult } from '../core/gacha_engine';
-import { REWARD_CATALOG } from '../core/reward_catalog';
+import { REWARD_CATALOG, type RewardItem } from '../core/reward_catalog';
 import type { ChestType, DayKey } from '../core/types';
 import { IS_DEV_TOOLS_ENABLED, useSettingsStore } from './settings_store';
 import { setSoundPack } from '../sound/sfx_engine';
@@ -34,6 +38,9 @@ interface InventoryState extends Inventory
     openChests: (count: number) => ChestBatch | null;
     buyWithShards: (item_id: string) => ExchangeResult;
     equip: (item_id: string) => void;
+    setForgeTarget: (item_id: string | null) => void;
+    forge: () => ExchangeResult;
+    addSessionShards: () => void;
 }
 
 export const INVENTORY_STORAGE_KEY = 'mnm-inventory';
@@ -48,6 +55,7 @@ function pickInventory(state: InventoryState): Inventory
         pending_chests: state.pending_chests,
         rewarded_day_key: state.rewarded_day_key,
         claimed_milestone_tiers: state.claimed_milestone_tiers,
+        forge_target_id: state.forge_target_id,
         equipped: state.equipped,
     };
 }
@@ -76,6 +84,14 @@ export const useInventoryStore = create<InventoryState>()(
                 return result;
             },
             equip: (item_id) => set(equipItem(pickInventory(get()), item_id, !isDevUnlockAll())),
+            setForgeTarget: (item_id) => set(setForgeTarget(pickInventory(get()), item_id)),
+            forge: () =>
+            {
+                const { inventory, result } = forgeTarget(pickInventory(get()));
+                set(inventory);
+                return result;
+            },
+            addSessionShards: () => set(addSessionShards(pickInventory(get()))),
         }),
         {
             name: INVENTORY_STORAGE_KEY,
@@ -100,6 +116,7 @@ export const useInventoryStore = create<InventoryState>()(
                     pending_chests: Array.isArray(saved.pending_chests) ? saved.pending_chests : defaults.pending_chests,
                     rewarded_day_key: typeof saved.rewarded_day_key === 'string' ? saved.rewarded_day_key : null,
                     claimed_milestone_tiers: Array.isArray(saved.claimed_milestone_tiers) ? saved.claimed_milestone_tiers : [],
+                    forge_target_id: typeof saved.forge_target_id === 'string' ? saved.forge_target_id : null,
                     equipped: { ...defaults.equipped, ...saved_equipped },
                 };
                 return { ...current, ...inventory };
@@ -176,3 +193,14 @@ function applySoundPack(state: Inventory): void
 
 applySoundPack(useInventoryStore.getState());
 useInventoryStore.subscribe(applySoundPack);
+
+// The item the forge is filling, or null (none picked, or it was owned meanwhile)
+export function useForgeTarget(): RewardItem | null
+{
+    const forge_target_id = useInventoryStore((state) => state.forge_target_id);
+    const owned_item_ids = useInventoryStore((state) => state.owned_item_ids);
+    return useMemo(
+        () => getForgeTarget({ ...createInventory(), owned_item_ids, forge_target_id }),
+        [forge_target_id, owned_item_ids],
+    );
+}

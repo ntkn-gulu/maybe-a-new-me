@@ -34,3 +34,7 @@ export const SHARDS_FOR_DUPLICATE: Record<Rarity, number> = { common: 5, rare: 1
 
 // Shards needed to buy a missing item of a rarity (common items are not sold)
 export const SHARD_COST: Record<Rarity, number | null> = { common: null, rare: 60, epic: 150, legendary: 400 };
+
+// Shards added by every completed focus session (they fill the forge:
+// rare ~20 sessions, epic ~50, legendary ~130 before duplicates help)
+export const FORGE_SHARDS_PER_SESSION = 3;

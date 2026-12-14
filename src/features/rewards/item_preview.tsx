@@ -7,12 +7,14 @@ import { BadgeIcon, PaletteIcon, SoundIcon, TimerIcon } from '../../ui/icons';
 import { SketchBadgeIcon, SketchPaletteIcon, SketchSoundIcon, SketchTimerIcon } from '../../ui/sketch_icons';
 import { getFlameColors } from '../streak/flame_palettes';
 import { MiniFlame } from '../streak/mini_flame';
+import { ItemGlyph, hasItemGlyph } from './item_glyphs';
 import styles from './item_preview.module.css';
 
 // A small picture of an item for the Collection (card and detail sheet):
 // - flame colors: a mini flame painted with that color
 // - themes:       a swatch of the theme's paper, accent and ink
-// - other slots:  the slot's icon on a disc in the item's own tint
+// - other slots:  the item's own picture (item_glyphs.tsx) on a coin in its
+//                  tint in 3D; the slot's doodled icon on a disc in sketch
 // - not owned:    a "?" (dashed box in 3D, a scribbled ring in sketch)
 // Plain vectors; the sketch lines are computed once at module load.
 
@@ -136,7 +138,9 @@ function DiscArt(props: { item: RewardItem; is_sketch: boolean; size: number })
     return (
         <span className={`${styles.disc_box} ${styles.disc}`} style={{ '--tint': tint } as CSSProperties}>
             <span className={styles.glyph}>
-                <SlotGlyph slot={props.item.slot} is_sketch={false} size={glyph_size} />
+                {hasItemGlyph(props.item.id)
+                    ? <ItemGlyph item_id={props.item.id} size={glyph_size} />
+                    : <SlotGlyph slot={props.item.slot} is_sketch={false} size={glyph_size} />}
             </span>
         </span>
     );

@@ -343,6 +343,27 @@
     margin-bottom: 18px;
 }
 
+/* "+3 Flame Shards for the forge" under the pips */
+.done_shards
+{
+    margin: -4px 0 16px;
+    padding: 5px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--tile-face);
+    box-shadow: inset 0 0 0 1.5px var(--tile-stroke);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-flame);
+}
+
+:global(:root[data-theme="sketch"]) .done_shards
+{
+    font-size: 14px;
+}
+
 .done_words
 {
     width: 100%;

@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
     addChests,
+    addSessionShards,
     buyWithShards,
     createInventory,
     equipItem,
+    forgeTarget,
     getBatchSize,
+    getForgeTarget,
     getBestRarity,
     getOwnedSet,
     openChestBatch,
@@ -12,9 +15,10 @@ import {
     sanitizeEquipped,
     sortPullsForReveal,
     rewardKeptDay,
+    setForgeTarget,
     type Inventory,
 } from '../src/core/inventory';
-import { MAX_CHESTS_PER_BATCH, RARITIES, WELCOME_CHESTS, SHARD_COST } from '../src/core/reward_config';
+import { FORGE_SHARDS_PER_SESSION, MAX_CHESTS_PER_BATCH, RARITIES, WELCOME_CHESTS, SHARD_COST } from '../src/core/reward_config';
 import { getDefaultItemIds } from '../src/core/reward_catalog';
 import { createSeededRandom } from '../src/core/rng';
 
@@ -201,5 +205,47 @@ describe('equipItem', () =>
 
         const owned = equipItem({ ...base, owned_item_ids: ['theme_sketch'] }, 'theme_sketch');
         expect(sanitizeEquipped(owned)).toBe(owned);
+    });
+});
+
+describe('forge', () =>
+{
+    const base = createInventory();
+
+    it('accepts only missing items that have a shard price', () =>
+    {
+        expect(setForgeTarget(base, 'theme_ocean').forge_target_id).toBe('theme_ocean');
+        expect(setForgeTarget(base, 'title_night_owl')).toBe(base);          // common: chest only
+        expect(setForgeTarget(base, 'flame_tier_4')).toBe(base);             // milestone
+        expect(setForgeTarget(base, 'not_an_item')).toBe(base);
+        const owner = { ...base, owned_item_ids: ['theme_ocean'] };
+        expect(setForgeTarget(owner, 'theme_ocean')).toBe(owner);
+        expect(setForgeTarget(setForgeTarget(base, 'theme_ocean'), null).forge_target_id).toBeNull();
+    });
+
+    it('forgets a target that was owned meanwhile', () =>
+    {
+        const picked = setForgeTarget(base, 'theme_ocean');
+        expect(getForgeTarget(picked)?.id).toBe('theme_ocean');
+        expect(getForgeTarget({ ...picked, owned_item_ids: ['theme_ocean'] })).toBeNull();
+    });
+
+    it('adds shards for every completed session', () =>
+    {
+        expect(addSessionShards(addSessionShards(base)).shards).toBe(2 * FORGE_SHARDS_PER_SESSION);
+    });
+
+    it('buys the target once the shards cover it and empties the forge', () =>
+    {
+        const cost = SHARD_COST.rare ?? 0;
+        const short = { ...setForgeTarget(base, 'theme_ocean'), shards: cost - 1 };
+        expect(forgeTarget(short).result).toEqual({ ok: false, reason: 'not_enough_shards' });
+
+        const { inventory, result } = forgeTarget({ ...short, shards: cost + 5 });
+        expect(result).toEqual({ ok: true, shards_left: 5 });
+        expect(inventory.owned_item_ids).toContain('theme_ocean');
+        expect(inventory.forge_target_id).toBeNull();
+
+        expect(forgeTarget(base).result.ok).toBe(false);
     });
 });

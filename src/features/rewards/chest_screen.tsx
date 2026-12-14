@@ -15,13 +15,19 @@ import { getPressableProps } from '../../ui/pressable';
 import { HapticOverlay } from '../../ui/haptic_overlay';
 import { useBatchSize, useInventoryStore } from '../../stores/inventory_store';
 import type { ChestBatch } from '../../core/inventory';
+import type { RewardItem } from '../../core/reward_catalog';
+import { useStreak } from '../../stores/progress_store';
 import { TactileButton } from '../../ui/tactile_button';
 import { BadgeIcon } from '../../ui/icons';
 import { SketchBadgeIcon } from '../../ui/sketch_icons';
 import { ChestOpeningOverlay } from './chest_opening';
+import { ForgeCard } from './forge_card';
+import { ForgePicker } from './forge_picker';
+import { ForgeReveal } from './forge_reveal';
 import styles from './chest_screen.module.css';
 
-// Rewards tab: the chest and how many are waiting (plus Flame Shards).
+// Rewards tab: the chest and how many are waiting, then the forge (Flame
+// Shards filling one picked item, see forge_card.tsx).
 // With chests waiting, a tap opens the oldest one and ChestOpeningOverlay
 // stages it (tap to crack, burst, the item rises out); with two or more,
 // "Open N at once" opens a batch (up to MAX_CHESTS_PER_BATCH) the same way,
@@ -69,10 +75,12 @@ export function ChestScreen(props: ChestScreenProps)
     const [tap_count, setTapCount] = useState(0);
     const art_style = useArtStyle();
     const chest_count = useInventoryStore((state) => state.pending_chests.length);
-    const shards = useInventoryStore((state) => state.shards);
     const openChests = useInventoryStore((state) => state.openChests);
     const batch_size = useBatchSize();
     const [batch, setBatch] = useState<ChestBatch | null>(null);
+    const [is_picker_open, setIsPickerOpen] = useState(false);
+    const [forged, setForged] = useState<RewardItem | null>(null);
+    const tier_index = useStreak().current_tier_index;
 
     function tapChest(): void
     {
@@ -136,7 +144,7 @@ export function ChestScreen(props: ChestScreenProps)
                     <TactileButton size="md" variant="ink" onClick={() => openBatch(batch_size)}>{t('chest_open_batch', { n: batch_size })}</TactileButton>
                 </div>
             )}
-            {shards > 0 && <p className={styles.shards}>{t('rewards_shards', { n: shards })}</p>}
+            <ForgeCard tier_index={tier_index} onPick={() => setIsPickerOpen(true)} onForged={setForged} />
 
             <div className={styles.words}>
                 <TypewriterText
@@ -172,6 +180,17 @@ export function ChestScreen(props: ChestScreenProps)
                 ))}
             </div>
             <ChestOpeningOverlay batch={batch} onOpenMore={openBatch} onClose={() => setBatch(null)} />
+            <ForgePicker is_open={is_picker_open} tier_index={tier_index} onClose={() => setIsPickerOpen(false)} />
+            <ForgeReveal
+                item={forged}
+                tier_index={tier_index}
+                onNext={() =>
+                {
+                    setForged(null);
+                    setIsPickerOpen(true);
+                }}
+                onClose={() => setForged(null)}
+            />
         </Screen>
     );
 }

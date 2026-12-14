@@ -1,6 +1,6 @@
 import { EMPTY_PITY, exchangeShards, getChestsForKeptDay, openChest, type ChestOpenResult, type ExchangeResult } from './gacha_engine';
-import { REWARD_CATALOG, getDefaultItemIds, getItem, getMilestoneFlameId } from './reward_catalog';
-import { MAX_CHESTS_PER_BATCH, RARITIES, WELCOME_CHESTS } from './reward_config';
+import { REWARD_CATALOG, getDefaultItemIds, getItem, getMilestoneFlameId, type RewardItem } from './reward_catalog';
+import { FORGE_SHARDS_PER_SESSION, MAX_CHESTS_PER_BATCH, RARITIES, SHARD_COST, WELCOME_CHESTS } from './reward_config';
 import { getTierForStreak } from './flame_tiers';
 import { compareDayKeys } from './day_key';
 import type { ChestType, DayKey, ItemSlot, PityState, RandomFn, Rarity } from './types';
@@ -17,6 +17,7 @@ export interface Inventory
     pending_chests: ChestType[];          // oldest first
     rewarded_day_key: DayKey | null;      // last kept day that already gave its chests
     claimed_milestone_tiers: number[];    // flame tier indices that already gave their one-time milestone chest
+    forge_target_id: string | null;       // the one item the forge is filling with shards (null = none picked)
     equipped: Record<ItemSlot, string>;
 }
 
@@ -38,6 +39,7 @@ export function createInventory(): Inventory
         pending_chests: [...WELCOME_CHESTS],
         rewarded_day_key: null,
         claimed_milestone_tiers: [],
+        forge_target_id: null,
         equipped,
     };
 }
@@ -236,4 +238,52 @@ export function sanitizeEquipped(inventory: Inventory): Inventory
         }
     }
     return changed ? { ...inventory, equipped } : inventory;
+}
+
+// ---------- The forge: one picked item, bought with shards when there are enough ----------
+
+// Whether an item can be the forge's target: a missing gacha item that has a shard price
+export function canForge(inventory: Inventory, item_id: string): boolean
+{
+    const item = getItem(item_id);
+    return item !== undefined && item.source === 'gacha' && SHARD_COST[item.rarity] !== null && !getOwnedSet(inventory).has(item_id);
+}
+
+// The picked item while it can still be forged (one owned meanwhile, e.g. from a chest, no longer counts)
+export function getForgeTarget(inventory: Inventory): RewardItem | null
+{
+    const target_id = inventory.forge_target_id;
+    return target_id !== null && canForge(inventory, target_id) ? getItem(target_id) ?? null : null;
+}
+
+// Picks (or clears with null) the forge's target; items that cannot be forged change nothing
+export function setForgeTarget(inventory: Inventory, item_id: string | null): Inventory
+{
+    if (item_id !== null && !canForge(inventory, item_id))
+    {
+        return inventory;
+    }
+    return { ...inventory, forge_target_id: item_id };
+}
+
+// A completed focus session feeds the forge
+export function addSessionShards(inventory: Inventory): Inventory
+{
+    return { ...inventory, shards: inventory.shards + FORGE_SHARDS_PER_SESSION };
+}
+
+// Buys the forge's target with shards and empties the forge
+export function forgeTarget(inventory: Inventory): { inventory: Inventory; result: ExchangeResult }
+{
+    const target = getForgeTarget(inventory);
+    if (!target)
+    {
+        return { inventory, result: { ok: false, reason: 'not_for_sale' } };
+    }
+    const bought = buyWithShards(inventory, target.id);
+    if (!bought.result.ok)
+    {
+        return bought;
+    }
+    return { result: bought.result, inventory: { ...bought.inventory, forge_target_id: null } };
 }

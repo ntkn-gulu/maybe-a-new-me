@@ -6,10 +6,12 @@ import { useT } from '../../i18n/use_t';
 import { useTodayProgress } from '../../stores/progress_store';
 import { useFocusStore } from '../../stores/focus_store';
 import { ScribbleMark } from '../../ui/sketch_marks';
+import { FORGE_SHARDS_PER_SESSION } from '../../core/reward_config';
 import styles from './focus_session.module.css';
 
 // Celebration after a saved session: today's pips fill up one by one and,
-// when the goal is reached, the "flame kept today" ribbon pops in.
+// when the goal is reached, the "flame kept today" ribbon pops in. A small
+// pill shows the Flame Shards the session added to the forge.
 
 export function SessionDone()
 {
@@ -46,6 +48,15 @@ export function SessionDone()
                     );
                 })}
             </div>
+
+            <motion.span
+                className={`${styles.done_shards} sk-frame sk-flat`}
+                initial={{ y: 8, opacity: 0, scale: 0.8 }}
+                animate={{ y: 0, opacity: 1, scale: 1 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 16, delay: 0.55 }}
+            >
+                {t('done_shards', { n: FORGE_SHARDS_PER_SESSION })}
+            </motion.span>
 
             {today.is_kept && (
                 <div className={styles.done_ribbon}>

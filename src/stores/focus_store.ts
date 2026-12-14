@@ -13,6 +13,7 @@ import {
 import type { Device, FocusLength, SessionRecord } from '../core/types';
 import { createId, getDayKeyAt } from './clock';
 import { useProgressStore } from './progress_store';
+import { useInventoryStore } from './inventory_store';
 import { IS_DEV_TOOLS_ENABLED } from './settings_store';
 
 // The session in progress. Every event goes through the pure state machine
@@ -162,6 +163,7 @@ export const useFocusStore = create<FocusState>()(
                     if (next.status === 'completed' && session.status !== 'completed')
                     {
                         useProgressStore.getState().addSession(toRecord(next, now));
+                        useInventoryStore.getState().addSessionShards();
                         return true;
                     }
                     return false;
