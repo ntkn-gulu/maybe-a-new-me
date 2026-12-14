@@ -30,6 +30,16 @@ export const WAVE_ICON = <path d="M3 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0" />;
 function IconButton(props: { label: string; is_on?: boolean; is_disabled?: boolean; onPress: () => void; children: ReactNode })
 {
     const class_name = [styles.icon_button, props.is_on ? styles.icon_on : '', props.is_disabled ? styles.icon_disabled : ''].join(' ');
+    function activate(): void
+    {
+        if (props.is_disabled)
+        {
+            return;
+        }
+        playSfx('tab');
+        triggerHaptic();
+        props.onPress();
+    }
     return (
         <motion.div
             className={class_name}
@@ -38,15 +48,14 @@ function IconButton(props: { label: string; is_on?: boolean; is_disabled?: boole
             aria-label={props.label}
             aria-pressed={props.is_on}
             aria-disabled={props.is_disabled}
-            onClick={() =>
+            onClick={activate}
+            onKeyDown={(event) =>
             {
-                if (props.is_disabled)
+                if (event.key === 'Enter' || event.key === ' ')
                 {
-                    return;
+                    event.preventDefault();
+                    activate();
                 }
-                playSfx('tab');
-                triggerHaptic();
-                props.onPress();
             }}
             whileTap={props.is_disabled ? undefined : { scale: 0.82 }}
             transition={SPRING_PRESS}
@@ -61,16 +70,26 @@ function IconButton(props: { label: string; is_on?: boolean; is_disabled?: boole
 // An ink ring around the icon; the icon swaps with a little pop
 function PlayButton(props: { is_playing: boolean; label: string })
 {
+    function activate(): void
+    {
+        triggerHaptic();
+        toggleSoundRoom();
+    }
     return (
         <motion.div
             className={`${styles.play_ring} sk-frame sk-round`}
             role="button"
             tabIndex={0}
             aria-label={props.label}
-            onClick={() =>
+            onClick={activate}
+            onKeyDown={(event) =>
             {
-                triggerHaptic();
-                toggleSoundRoom();
+                if (event.key === 'Enter' || event.key === ' ')
+                {
+                    event.preventDefault();
+                    playSfx('press');
+                    activate();
+                }
             }}
             onPointerDown={() => playSfx('press')}
             onPointerUp={() => playSfx('release')}

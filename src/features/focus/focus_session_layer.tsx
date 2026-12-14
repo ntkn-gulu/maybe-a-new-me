@@ -38,12 +38,14 @@ export function FocusSessionLayer()
         if (status === 'awaiting_note')
         {
             // Time is up: ring a few times so it is heard from across the room
+            const timers: number[] = [];
             for (let ring = 0; ring < TIME_UP_RINGS; ring++)
             {
-                window.setTimeout(() => playSfx('chime', 1.3), ring * TIME_UP_RING_GAP_MS);
+                timers.push(window.setTimeout(() => playSfx('chime', 1.3), ring * TIME_UP_RING_GAP_MS));
             }
+            return () => timers.forEach((timer) => window.clearTimeout(timer));
         }
-        else if (status === 'broken')
+        if (status === 'broken')
         {
             playSfx('crack');
             triggerHaptic();

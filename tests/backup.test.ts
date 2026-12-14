@@ -51,4 +51,36 @@ describe('backup', () =>
         const no_items = createBackup({ 'mnm-progress': SAVED['mnm-progress'] }, '');
         expect(readBackup(JSON.stringify(no_items), REQUIRED, COUNTS_FROM)).toEqual({ ok: false, problem: 'missing_data' });
     });
+
+    it('rejects malformed required store fields and drops broken optional stores', () =>
+    {
+        const ancient = createBackup({
+            ...SAVED,
+            'mnm-progress': JSON.stringify({ state: { first_day_key: '0001-01-01', sessions: [] }, version: 0 }),
+        }, '');
+        expect(readBackup(JSON.stringify(ancient), REQUIRED, COUNTS_FROM)).toEqual({ ok: false, problem: 'missing_data' });
+
+        const empty_schedule = createBackup({
+            ...SAVED,
+            'mnm-progress': JSON.stringify({ state: { first_day_key: '2026-11-01', goal_schedule: [] }, version: 0 }),
+        }, '');
+        expect(readBackup(JSON.stringify(empty_schedule), REQUIRED, COUNTS_FROM)).toEqual({ ok: false, problem: 'missing_data' });
+
+        const bad_equipped = createBackup({
+            ...SAVED,
+            'mnm-inventory': JSON.stringify({ state: { owned_item_ids: [], equipped: null }, version: 0 }),
+        }, '');
+        expect(readBackup(JSON.stringify(bad_equipped), REQUIRED, COUNTS_FROM)).toEqual({ ok: false, problem: 'missing_data' });
+
+        const bad_ambient = createBackup({
+            ...SAVED,
+            'mnm-ambient': JSON.stringify({ state: { mix: {} }, version: 0 }),
+        }, '');
+        const result = readBackup(JSON.stringify(bad_ambient), REQUIRED, COUNTS_FROM);
+        expect(result.ok).toBe(true);
+        if (result.ok)
+        {
+            expect(result.entries['mnm-ambient']).toBeUndefined();
+        }
+    });
 });

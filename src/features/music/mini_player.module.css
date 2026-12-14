@@ -6,12 +6,23 @@
     position: relative;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
     height: 56px;
     padding: 0 8px 0 10px;
     border-radius: var(--radius-md);
     background: var(--tile-face);
     box-shadow: 0 5px 0 var(--tile-side), 0 12px 26px rgba(60, 45, 25, 0.16), inset 0 0 0 1.5px var(--tile-stroke);
+}
+
+.open_area
+{
+    position: relative;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    height: 100%;
     cursor: pointer;
 }
 

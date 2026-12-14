@@ -7,7 +7,7 @@ import { FLAME_TIERS, getTierProgress, type LevelUp } from '../../core/flame_tie
 import { addDays } from '../../core/day_key';
 import { playSfx } from '../../sound/sfx_engine';
 import { useDayRecords, useProgressStore, useStreak, useTodayProgress } from '../../stores/progress_store';
-import { useSettingsStore } from '../../stores/settings_store';
+import { IS_DEV_TOOLS_ENABLED, useSettingsStore } from '../../stores/settings_store';
 import { useT } from '../../i18n/use_t';
 import { tierNameKey, tierWordsKey } from '../../i18n/strings';
 import { Flame } from './flame';
@@ -38,7 +38,7 @@ export function StreakScreen()
     const records = useDayRecords();
     const today = useTodayProgress();
     const first_day_key = useProgressStore((state) => state.first_day_key);
-    const is_dev_mode = useSettingsStore((state) => state.is_dev_mode);
+    const is_dev_mode = useSettingsStore((state) => IS_DEV_TOOLS_ENABLED && state.is_dev_mode);
 
     // Dev-only overrides, never saved
     const [dev_streak, setDevStreak] = useState<number | null>(null);

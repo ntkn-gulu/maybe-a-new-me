@@ -18,6 +18,8 @@ export const PRESENCE_RESPONSE_SECONDS = 90;
 export const PRESENCE_EDGE_MARGIN_SECONDS = 180;
 // Clock moving back by more than this means the device time was changed
 export const CLOCK_JUMP_TOLERANCE_SECONDS = 5;
+// Wall clock jumping ahead of the monotonic clock by more than this in a live foreground tab
+export const FORWARD_CLOCK_JUMP_TOLERANCE_SECONDS = 15;
 // Minimum length of the "what did you do?" note
 export const MIN_NOTE_LENGTH = 5;
 
@@ -129,7 +131,9 @@ export function getOpenPresenceCheck(state: FocusGuardState, now: number): Prese
 
 // Call often (e.g. every second) and on any event. Detects clock changes,
 // missed checks and the end of the session.
-export function tickSession(state: FocusGuardState, now: number): FocusGuardState
+// When `monotonic_delta_ms` is given (real elapsed ms since the previous tick),
+// forward jumps of the wall clock in an active foreground session are caught too.
+export function tickSession(state: FocusGuardState, now: number, monotonic_delta_ms?: number): FocusGuardState
 {
     if (state.status !== 'running')
     {
@@ -138,6 +142,15 @@ export function tickSession(state: FocusGuardState, now: number): FocusGuardStat
     if (now < state.last_seen_at - CLOCK_JUMP_TOLERANCE_SECONDS * MS_PER_SECOND)
     {
         return breakSession(state, 'clock_jump', now);
+    }
+    if (monotonic_delta_ms !== undefined && state.away_since === null)
+    {
+        const wall_delta_ms = now - state.last_seen_at;
+        const max_allowed_ms = (monotonic_delta_ms + FORWARD_CLOCK_JUMP_TOLERANCE_SECONDS * MS_PER_SECOND) * state.limit_scale;
+        if (wall_delta_ms > max_allowed_ms)
+        {
+            return breakSession(state, 'clock_jump', now);
+        }
     }
 
     const elapsed = getElapsedSeconds(state, now);
@@ -148,7 +161,8 @@ export function tickSession(state: FocusGuardState, now: number): FocusGuardStat
     }
 
     const next = { ...state, last_seen_at: Math.max(state.last_seen_at, now) };
-    if (elapsed >= state.planned_minutes * 60 && state.away_since === null)
+    const has_unanswered_check = state.presence_checks.some((check) => !check.answered);
+    if (elapsed >= state.planned_minutes * 60 && state.away_since === null && !has_unanswered_check)
     {
         return { ...next, status: 'awaiting_note' };
     }
@@ -178,7 +192,7 @@ export function onAppVisible(state: FocusGuardState, now: number): FocusGuardSta
         return breakSession(state, 'clock_jump', now);
     }
 
-    const away_ms = now - state.away_since;
+    const away_ms = Math.max(0, now - state.away_since);
     const total_away_ms = state.total_away_ms + away_ms;
     if (away_ms > LEAVE_GRACE_SECONDS * MS_PER_SECOND * state.limit_scale)
     {

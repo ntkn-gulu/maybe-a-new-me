@@ -33,11 +33,16 @@ export function useMixName(): string
 // ("Winter Blues · Deep focus"); just the mix without music
 export function useNowPlayingName(): string
 {
+    const t = useT();
     const mix_name = useMixName();
     const track = useCurrentTrack();
     const is_playing = useAmbientStore((state) => state.is_playing);
     const has_mix = useAmbientStore((state) => state.mix.active.length > 0);
-    if (!track || !is_playing)
+    if (!is_playing)
+    {
+        return track || has_mix ? t('ambient_paused') : mix_name;
+    }
+    if (!track)
     {
         return mix_name;
     }

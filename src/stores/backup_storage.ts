@@ -1,9 +1,10 @@
 import { createBackup, getBackupFileName, readBackup, type BackupReadResult } from '../core/backup';
-import { PROGRESS_STORAGE_KEY } from './progress_store';
-import { INVENTORY_STORAGE_KEY } from './inventory_store';
+import { PROGRESS_STORAGE_KEY, useProgressStore } from './progress_store';
+import { INVENTORY_STORAGE_KEY, useInventoryStore } from './inventory_store';
 import { SETTINGS_STORAGE_KEY } from './settings_store';
 import { AMBIENT_STORAGE_KEY } from './ambient_store';
 import { MUSIC_STORAGE_KEY } from './music_store';
+import { FOCUS_STORAGE_KEY } from './focus_store';
 import { detectDevice, getTodayKey } from './clock';
 
 // Browser side of the backup file (core/backup.ts builds and checks it).
@@ -23,6 +24,16 @@ export type BackupSaveOutcome = 'saved' | 'cancelled';
 
 function buildBackupFile(): File
 {
+    // Flush required stores so a fresh install always produces a restorable backup
+    if (localStorage.getItem(PROGRESS_STORAGE_KEY) === null)
+    {
+        useProgressStore.setState({});
+    }
+    if (localStorage.getItem(INVENTORY_STORAGE_KEY) === null)
+    {
+        useInventoryStore.setState({});
+    }
+
     const saved: Record<string, string> = {};
     for (const key of BACKUP_KEYS)
     {
@@ -76,15 +87,41 @@ export async function readBackupFile(file: File): Promise<BackupReadResult>
 }
 
 // Replaces the saved stores with the backup's and starts the app again.
-// Only the app's own keys are written, whatever else the file holds.
+// Removes missing optional keys and any stale running session; rolls back on storage errors.
 export function restoreBackup(entries: Record<string, string>): void
 {
-    for (const key of BACKUP_KEYS)
+    const managed_keys = [...BACKUP_KEYS, FOCUS_STORAGE_KEY];
+    const snapshot = new Map<string, string | null>(managed_keys.map((key) => [key, localStorage.getItem(key)]));
+
+    try
     {
-        if (entries[key] !== undefined)
+        localStorage.removeItem(FOCUS_STORAGE_KEY);
+        for (const key of BACKUP_KEYS)
         {
-            localStorage.setItem(key, entries[key]);
+            if (entries[key] !== undefined)
+            {
+                localStorage.setItem(key, entries[key]);
+            }
+            else
+            {
+                localStorage.removeItem(key);
+            }
         }
+    }
+    catch (error)
+    {
+        for (const [key, value] of snapshot)
+        {
+            if (value === null)
+            {
+                localStorage.removeItem(key);
+            }
+            else
+            {
+                localStorage.setItem(key, value);
+            }
+        }
+        throw error;
     }
     window.location.reload();
 }

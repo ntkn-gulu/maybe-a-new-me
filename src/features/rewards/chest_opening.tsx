@@ -261,6 +261,7 @@ function OpeningStage(props: OpeningStageProps)
 
                 <motion.div
                     className={styles.actions}
+                    aria-hidden={!is_buttons_ready}
                     initial={{ y: 20, opacity: 0 }}
                     animate={is_buttons_ready ? { y: 0, opacity: 1 } : { y: 20, opacity: 0 }}
                     transition={{ y: SPRING_POP, opacity: OPACITY_FADE }}
@@ -269,21 +270,21 @@ function OpeningStage(props: OpeningStageProps)
                     {is_revealed && item && canEquipNow(item) && (
                         equipped[item.slot] === item.id
                             ? <TactileButton size="md" is_full_width is_disabled>{t('reveal_equipped')}</TactileButton>
-                            : <TactileButton size="md" variant="ink" is_full_width onClick={() => equip(item.id)}>{t('reveal_equip')}</TactileButton>
+                            : <TactileButton size="md" variant="ink" is_full_width is_disabled={!is_buttons_ready} onClick={() => equip(item.id)}>{t('reveal_equip')}</TactileButton>
                     )}
                     {is_revealed && is_batch && (
-                        <TactileButton size="lg" variant="accent" is_full_width onClick={showNext}>
+                        <TactileButton size="lg" variant="accent" is_full_width is_disabled={!is_buttons_ready} onClick={showNext}>
                             {is_last ? t('reveal_see_all') : t('reveal_next')}
                         </TactileButton>
                     )}
-                    {!is_batch && chests_left > 0 && (
-                        <TactileButton size="md" is_full_width onClick={() => props.onOpenMore(1)}>{t('chest_open_next', { n: chests_left })}</TactileButton>
+                    {((!is_batch && chests_left > 0) || (phase === 'summary' && chests_left === 1)) && (
+                        <TactileButton size="md" is_full_width is_disabled={!is_buttons_ready} onClick={() => props.onOpenMore(1)}>{t('chest_open_next', { n: chests_left })}</TactileButton>
                     )}
                     {phase === 'summary' && batch_size > 1 && (
-                        <TactileButton size="md" is_full_width onClick={() => props.onOpenMore(batch_size)}>{t('chest_open_batch', { n: batch_size })}</TactileButton>
+                        <TactileButton size="md" is_full_width is_disabled={!is_buttons_ready} onClick={() => props.onOpenMore(batch_size)}>{t('chest_open_batch', { n: batch_size })}</TactileButton>
                     )}
                     {(!is_batch || phase === 'summary') && (
-                        <TactileButton size="lg" variant="accent" is_full_width onClick={props.onClose}>{t('reveal_close')}</TactileButton>
+                        <TactileButton size="lg" variant="accent" is_full_width is_disabled={!is_buttons_ready} onClick={props.onClose}>{t('reveal_close')}</TactileButton>
                     )}
                 </motion.div>
             </div>

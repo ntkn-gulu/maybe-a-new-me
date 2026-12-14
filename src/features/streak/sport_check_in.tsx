@@ -111,7 +111,7 @@ export function SportCheckIn(props: SportCheckInProps)
                 <span className="mono_label">{t('sport_sheet_kicker')}</span>
                 <h2 className={styles.sheet_title}>{t('sport_sheet_title')}</h2>
 
-                <div className={styles.activities} role="radiogroup">
+                <div className={styles.activities} role="group" aria-label={t('sport_sheet_title')}>
                     {SPORT_ACTIVITIES.map((choice) => (
                         <TactileButton
                             key={choice}
@@ -126,6 +126,7 @@ export function SportCheckIn(props: SportCheckInProps)
 
                 <input
                     className={`${styles.note_input} sk-input`}
+                    aria-label={t('sport_note_placeholder')}
                     value={note}
                     maxLength={NOTE_MAX_LENGTH}
                     placeholder={t('sport_note_placeholder')}

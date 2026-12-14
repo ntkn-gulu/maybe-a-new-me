@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { TactileButton } from '../../ui/tactile_button';
 import { getPressableProps } from '../../ui/pressable';
@@ -6,7 +6,14 @@ import { OPACITY_FADE, SPRING_POP } from '../../ui/motion_presets';
 import { playSfx } from '../../sound/sfx_engine';
 import { useT } from '../../i18n/use_t';
 import type { StringKey } from '../../i18n/strings';
-import { canPromptInstall, getInstallBrowser, getInstallPlatform, promptInstall, type InstallBrowser } from './install_platform';
+import {
+    canPromptInstall,
+    getInstallBrowser,
+    getInstallPlatform,
+    onInstallPromptChange,
+    promptInstall,
+    type InstallBrowser,
+} from './install_platform';
 import styles from './onboarding_flow.module.css';
 
 // Onboarding's first step in a phone browser: how to put the app on the
@@ -56,8 +63,10 @@ export function InstallStep(props: InstallStepProps)
     const t = useT();
     const [platform] = useState(() => getInstallPlatform() ?? 'android');
     const [browser] = useState(() => getInstallBrowser(platform));
-    const [has_prompt] = useState(canPromptInstall);
+    const [has_prompt, setHasPrompt] = useState(canPromptInstall);
     const [is_installed, setIsInstalled] = useState(false);
+
+    useEffect(() => onInstallPromptChange(() => setHasPrompt(canPromptInstall())), []);
     const is_ios = platform === 'ios';
     const steps = STEPS_BY_BROWSER[browser];
     const tip_key = TIP_BY_BROWSER[browser];

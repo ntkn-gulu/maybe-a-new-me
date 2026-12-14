@@ -10,6 +10,9 @@ import type { DayKey } from './types';
 
 export const BACKUP_APP_ID = 'maybe-a-new-me';
 export const BACKUP_FORMAT_VERSION = 1;
+const MIN_BACKUP_YEAR = 2020;
+const MAX_BACKUP_YEAR = 2100;
+const DAY_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export interface BackupFile
 {
@@ -43,10 +46,122 @@ function isRecord(value: unknown): value is Record<string, unknown>
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-// A saved zustand store: an object with a `state` object inside
-function isSavedStore(value: unknown): value is { state: Record<string, unknown> }
+// A saved zustand store: an object with a `state` object inside (and optional finite version)
+function isSavedStore(value: unknown): value is { state: Record<string, unknown>; version?: number }
 {
-    return isRecord(value) && isRecord(value.state);
+    if (!isRecord(value) || !isRecord(value.state))
+    {
+        return false;
+    }
+    if (value.version !== undefined && (typeof value.version !== 'number' || !Number.isFinite(value.version)))
+    {
+        return false;
+    }
+    return true;
+}
+
+function isValidDayKey(value: unknown): value is DayKey
+{
+    if (typeof value !== 'string')
+    {
+        return false;
+    }
+    const match = DAY_KEY_PATTERN.exec(value);
+    if (!match)
+    {
+        return false;
+    }
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    if (year < MIN_BACKUP_YEAR || year > MAX_BACKUP_YEAR || month < 1 || month > 12 || day < 1 || day > 31)
+    {
+        return false;
+    }
+    const check = new Date(Date.UTC(year, month - 1, day));
+    return check.getUTCFullYear() === year && check.getUTCMonth() === month - 1 && check.getUTCDate() === day;
+}
+
+function isScheduleArray(value: unknown): boolean
+{
+    return Array.isArray(value) && value.length > 0 && value.every((entry) => isRecord(entry) && isValidDayKey(entry.effective_day_key));
+}
+
+function isValidProgressStore(store: { state: Record<string, unknown> }): boolean
+{
+    const { state } = store;
+    if (state.first_day_key !== undefined && !isValidDayKey(state.first_day_key))
+    {
+        return false;
+    }
+    if (state.sessions !== undefined && !Array.isArray(state.sessions))
+    {
+        return false;
+    }
+    if (state.sport_check_ins !== undefined && !Array.isArray(state.sport_check_ins))
+    {
+        return false;
+    }
+    if (state.goal_schedule !== undefined && !isScheduleArray(state.goal_schedule))
+    {
+        return false;
+    }
+    if (state.sport_weekday_schedule !== undefined && !isScheduleArray(state.sport_weekday_schedule))
+    {
+        return false;
+    }
+    return true;
+}
+
+function isValidInventoryStore(store: { state: Record<string, unknown> }): boolean
+{
+    const { state } = store;
+    if (state.owned_item_ids !== undefined && (!Array.isArray(state.owned_item_ids) || !state.owned_item_ids.every((id) => typeof id === 'string')))
+    {
+        return false;
+    }
+    if (state.shards !== undefined && (typeof state.shards !== 'number' || !Number.isFinite(state.shards) || state.shards < 0))
+    {
+        return false;
+    }
+    if (state.pending_chests !== undefined && !Array.isArray(state.pending_chests))
+    {
+        return false;
+    }
+    if (state.equipped !== undefined && !isRecord(state.equipped))
+    {
+        return false;
+    }
+    if (state.pity !== undefined)
+    {
+        if (!isRecord(state.pity))
+        {
+            return false;
+        }
+        const { since_epic, since_legendary } = state.pity;
+        if (typeof since_epic !== 'number' || !Number.isFinite(since_epic) || typeof since_legendary !== 'number' || !Number.isFinite(since_legendary))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+function isValidOptionalStore(key: string, store: { state: Record<string, unknown> }): boolean
+{
+    const { state } = store;
+    if (key === 'mnm-ambient' && state.mix !== undefined)
+    {
+        if (!isRecord(state.mix) || !Array.isArray(state.mix.active) || !isRecord(state.mix.levels))
+        {
+            return false;
+        }
+    }
+    if (key === 'mnm-music' && state.track_by_channel !== undefined && !isRecord(state.track_by_channel))
+    {
+        return false;
+    }
+    return true;
 }
 
 // Length of an array field of a saved store (0 when missing), counting only
@@ -116,11 +231,21 @@ export function readBackup(text: string, required_keys: readonly string[], count
     {
         return { ok: false, problem: 'missing_data' };
     }
+    const progress_store = stores[counts_from.session_key];
+    const inventory_store = stores[counts_from.item_key];
+    if (isSavedStore(progress_store) && !isValidProgressStore(progress_store))
+    {
+        return { ok: false, problem: 'missing_data' };
+    }
+    if (isSavedStore(inventory_store) && !isValidInventoryStore(inventory_store))
+    {
+        return { ok: false, problem: 'missing_data' };
+    }
 
-    const entries: Record<string, string> = {};
+    const entries: Record<string, string> = Object.create(null) as Record<string, string>;
     for (const [key, value] of Object.entries(stores))
     {
-        if (isSavedStore(value))
+        if (isSavedStore(value) && isValidOptionalStore(key, value))
         {
             entries[key] = JSON.stringify(value);
         }

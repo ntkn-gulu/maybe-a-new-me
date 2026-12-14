@@ -185,10 +185,28 @@ function releaseAudio(): void
     notifyContextChanged();
 }
 
-// Coming back: the context was released (next tap rebuilds it), or it was kept
-// for background playback. A kept context can hit a known iOS bug where it
-// reports "running" yet plays nothing, so it is marked stale too; the next tap
-// builds a fresh one. Meanwhile we still try a resume in case it is fine.
+// Verify the context actually advances its audio clock after returning to the
+// foreground. Healthy background playback stays untouched; a suspended context
+// or iOS's silent-while-"running" bug marks needs_rebuild for the next tap.
+function probeContextHealth(context: AudioContext): void
+{
+    const before_time = context.currentTime;
+    window.setTimeout(() =>
+    {
+        if (audio_context !== context)
+        {
+            return;
+        }
+        if (context.state !== 'running' || context.currentTime <= before_time)
+        {
+            needs_rebuild = true;
+        }
+    }, RESUME_TIMEOUT_MS);
+}
+
+// Coming back: if the context was released, the next tap builds a fresh one.
+// If it stayed alive for background playback, resume when non-running and probe
+// whether its clock still ticks instead of cutting out healthy audio on every return.
 document.addEventListener('visibilitychange', () =>
 {
     if (document.visibilityState === 'hidden')
@@ -196,11 +214,17 @@ document.addEventListener('visibilitychange', () =>
         releaseAudio();
         return;
     }
-    if (audio_context)
+    if (!audio_context)
+    {
+        return;
+    }
+    if (audio_context.state !== 'running')
     {
         needs_rebuild = true;
         tryResume(audio_context);
+        return;
     }
+    probeContextHealth(audio_context);
 });
 
 // iOS can skip visibilitychange when the app is swiped away

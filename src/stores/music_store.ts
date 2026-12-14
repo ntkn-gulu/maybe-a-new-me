@@ -9,7 +9,12 @@ import {
     type MusicChannelId,
     type MusicTrack,
 } from '../core/music_queue';
-import { MUSIC_TRACK_OVERLAP_SECONDS, onMusicTrackEnding, setMusicTarget } from '../sound/music_engine';
+import {
+    MUSIC_TRACK_OVERLAP_SECONDS,
+    onExternalPlaybackChange,
+    onMusicTrackEnding,
+    setMusicTarget,
+} from '../sound/music_engine';
 import { unlockAudio } from '../sound/audio_context';
 import { useAmbientStore } from './ambient_store';
 
@@ -63,6 +68,10 @@ export const useMusicStore = create<MusicState>()(
                 {
                     playSoundRoom();
                 }
+                else if (useAmbientStore.getState().mix.active.length === 0)
+                {
+                    useAmbientStore.getState().pause();
+                }
             },
             nextTrack: (is_skip) =>
             {
@@ -90,7 +99,7 @@ export const useMusicStore = create<MusicState>()(
                 });
             },
             toggleShuffle: () => set({ is_shuffle: !get().is_shuffle }),
-            setVolume: (volume) => set({ volume: Math.min(1, Math.max(0, volume)) }),
+            setVolume: (volume) => set({ volume: Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 0.7 }),
             toggleVolumeOpen: () => set({ is_volume_open: !get().is_volume_open }),
         }),
         {
@@ -105,9 +114,16 @@ export const useMusicStore = create<MusicState>()(
             // A saved channel that has no tracks (any more) means music off
             merge: (persisted, current) =>
             {
-                const saved = { ...current, ...(persisted as Partial<MusicState> | undefined) };
+                const raw = (persisted && typeof persisted === 'object' ? persisted : {}) as Partial<MusicState>;
+                const saved = { ...current, ...raw };
                 const is_known = saved.channel !== null && getChannel(saved.channel)?.tracks.length > 0;
-                return { ...saved, channel: is_known ? saved.channel : null };
+                const track_by_channel = saved.track_by_channel && typeof saved.track_by_channel === 'object'
+                    ? saved.track_by_channel
+                    : {};
+                const volume = typeof saved.volume === 'number' && Number.isFinite(saved.volume)
+                    ? Math.min(1, Math.max(0, saved.volume))
+                    : current.volume;
+                return { ...saved, channel: is_known ? saved.channel : null, track_by_channel, volume };
             },
         },
     ),
@@ -146,20 +162,103 @@ export function toggleSoundRoom(): void
     ambient.togglePlaying();
 }
 
+// Keep Lock Screen / Dynamic Island / Control Center metadata and controls in sync
+function syncMediaSession(track: MusicTrack | null, is_playing: boolean): void
+{
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator))
+    {
+        return;
+    }
+    const session = navigator.mediaSession;
+    const has_ambient = useAmbientStore.getState().mix.active.length > 0;
+    if (!track && !has_ambient)
+    {
+        session.playbackState = 'none';
+        return;
+    }
+    session.playbackState = is_playing ? 'playing' : 'paused';
+    if (typeof MediaMetadata !== 'undefined')
+    {
+        const base = import.meta.env.BASE_URL;
+        session.metadata = new MediaMetadata({
+            title: track ? track.title : 'Ambient Mix',
+            artist: track ? track.artist : 'Maybe A New Me',
+            album: 'Maybe A New Me',
+            artwork: [
+                { src: `${base}icons/icon-192.png`, sizes: '192x192', type: 'image/png' },
+                { src: `${base}icons/icon-512.png`, sizes: '512x512', type: 'image/png' },
+            ],
+        });
+    }
+}
+
+function registerMediaSessionHandlers(): void
+{
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator))
+    {
+        return;
+    }
+    const session = navigator.mediaSession;
+    const setHandler = (action: MediaSessionAction, handler: MediaSessionActionHandler): void =>
+    {
+        try
+        {
+            session.setActionHandler(action, handler);
+        }
+        catch
+        {
+            // Some browsers do not support every MediaSessionAction
+        }
+    };
+    setHandler('play', () =>
+    {
+        if (!useAmbientStore.getState().is_playing)
+        {
+            toggleSoundRoom();
+        }
+    });
+    setHandler('pause', () =>
+    {
+        useAmbientStore.getState().pause();
+    });
+    setHandler('nexttrack', () => useMusicStore.getState().nextTrack(true));
+    setHandler('previoustrack', () => useMusicStore.getState().previousTrack());
+}
+
 // Keep the music engine on both stores (runs at startup and on every change)
 function applyMusic(): void
 {
     const music = useMusicStore.getState();
+    const ambient = useAmbientStore.getState();
+    if (ambient.is_playing && !music.channel && ambient.mix.active.length === 0)
+    {
+        ambient.pause();
+        return;
+    }
+    const is_playing = ambient.is_playing;
     const track = music.channel ? getTrack(music.channel, trackIndex(music, music.channel)) : null;
     setMusicTarget({
         url: track && music.channel ? `${import.meta.env.BASE_URL}audio/music/${music.channel}/${track.id}.m4a` : null,
-        is_playing: useAmbientStore.getState().is_playing,
+        is_playing,
         volume: music.volume,
         crossfade_seconds: music.crossfade_seconds,
     });
+    syncMediaSession(track, is_playing);
 }
 
+registerMediaSessionHandlers();
 applyMusic();
 useMusicStore.subscribe(applyMusic);
 useAmbientStore.subscribe(applyMusic);
 onMusicTrackEnding(() => useMusicStore.getState().nextTrack(false));
+onExternalPlaybackChange((is_playing) =>
+{
+    if (is_playing)
+    {
+        useAmbientStore.getState().play();
+    }
+    else
+    {
+        useAmbientStore.getState().pause();
+    }
+});

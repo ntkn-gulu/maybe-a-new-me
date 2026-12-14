@@ -214,6 +214,29 @@ describe('cheating the clock', () =>
         state = tickSession(state, T0 + 5 * MINUTE - 2 * SECOND);
         expect(state.status).toBe('running');
     });
+
+    it('breaks the session when wall clock jumps ahead of the monotonic clock', () =>
+    {
+        let state = tickSession(start(), T0 + SECOND, SECOND);
+        expect(state.status).toBe('running');
+
+        // Wall clock jumped +60s while only 1 real second passed
+        state = tickSession(state, T0 + 61 * SECOND, SECOND);
+        expect(state.status).toBe('broken');
+        expect(state.break_reason).toBe('clock_jump');
+    });
+
+    it('does not refund total away time on a small backward NTP shift', () =>
+    {
+        let state = onAppHidden(start(), T0 + MINUTE);
+        state = onAppVisible(state, T0 + MINUTE + 20 * SECOND);
+        expect(state.total_away_ms).toBe(20 * SECOND);
+
+        state = onAppHidden(state, T0 + 2 * MINUTE);
+        state = onAppVisible(state, T0 + 2 * MINUTE - 2 * SECOND);
+        expect(state.status).toBe('running');
+        expect(state.total_away_ms).toBe(20 * SECOND);
+    });
 });
 
 describe('dev mode limit scale', () =>
@@ -225,6 +248,9 @@ describe('dev mode limit scale', () =>
         const due = state.presence_checks[0].due_at_second;
         // 2x the normal window is still fine when limits are scaled 25x
         expect(tickSession(state, T0 + (due + 2 * PRESENCE_RESPONSE_SECONDS) * SECOND).status).toBe('running');
+
+        // Cannot finish while a presence check is still unanswered
+        expect(tickSession(state, T0 + 25 * MINUTE).status).toBe('running');
 
         let away = onAppHidden(state, T0 + MINUTE);
         away = onAppVisible(away, T0 + MINUTE + 5 * MINUTE);   // 5 min < 60 s x 25

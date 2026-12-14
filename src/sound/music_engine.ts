@@ -26,6 +26,7 @@ interface Deck
     url: string | null;             // the track this deck plays (or is loading)
     load_token: number;             // a newer load wins over an older one still downloading
     is_unlocked: boolean;
+    is_internal_pause: boolean;     // true while the engine itself pauses this element (not OS/headphone controls)
 }
 
 // The next track starts this long before the current one ends (with the crossfade)
@@ -38,6 +39,7 @@ let deck_context: AudioContext | null = null;
 let bus: GainNode | null = null;
 let active_deck = 0;
 let ending_listener: (() => void) | null = null;
+let external_playback_listener: ((is_playing: boolean) => void) | null = null;
 let has_called_ending = false;
 let resume_at: { url: string; time: number } | null = null;     // where to pick up after a context rebuild
 
@@ -45,6 +47,19 @@ let resume_at: { url: string; time: number } | null = null;     // where to pick
 export function onMusicTrackEnding(listener: () => void): void
 {
     ending_listener = listener;
+}
+
+// Called when the OS / Lock Screen / headphones pause or resume the active audio element
+export function onExternalPlaybackChange(listener: (is_playing: boolean) => void): void
+{
+    external_playback_listener = listener;
+}
+
+function pauseElementInternally(deck: Deck): void
+{
+    deck.is_internal_pause = true;
+    deck.element.pause();
+    window.setTimeout(() => { deck.is_internal_pause = false; }, 0);
 }
 
 function toGain(level: number): number
@@ -79,6 +94,29 @@ function watchEnding(deck: Deck): void
         }
     });
     deck.element.addEventListener('ended', callEnding);       // a very short track still moves the queue on
+    // Sync OS / AirPods / Lock Screen pause and resume back to the app store
+    deck.element.addEventListener('pause', () =>
+    {
+        if (deck.is_internal_pause || decks[active_deck] !== deck || !deck.url || isSilence(deck.element.src) || deck.element.ended)
+        {
+            return;
+        }
+        if (target.is_playing)
+        {
+            external_playback_listener?.(false);
+        }
+    });
+    deck.element.addEventListener('play', () =>
+    {
+        if (decks[active_deck] !== deck || !deck.url || isSilence(deck.element.src))
+        {
+            return;
+        }
+        if (!target.is_playing)
+        {
+            external_playback_listener?.(true);
+        }
+    });
 }
 
 // Media element sources belong to one context for good: a new context needs new decks
@@ -86,7 +124,7 @@ function getDecks(context: AudioContext): Deck[]
 {
     if (deck_context !== context || decks.length === 0)
     {
-        decks.forEach((deck) => deck.element.pause());
+        decks.forEach(pauseElementInternally);
         bus = context.createGain();
         bus.gain.value = toGain(target.volume);
         bus.connect(context.destination);
@@ -96,7 +134,7 @@ function getDecks(context: AudioContext): Deck[]
             const gain = context.createGain();
             gain.gain.value = 0;
             context.createMediaElementSource(element).connect(gain).connect(bus as GainNode);
-            const deck: Deck = { element, gain, url: null, load_token: 0, is_unlocked: false };
+            const deck: Deck = { element, gain, url: null, load_token: 0, is_unlocked: false, is_internal_pause: false };
             watchEnding(deck);
             return deck;
         });
@@ -123,7 +161,7 @@ function unlockDecks(): void
             {
                 if (isSilence(element.src))
                 {
-                    element.pause();                    // a real track may already have taken over
+                    pauseElementInternally(deck);       // a real track may already have taken over
                 }
             })
             .catch(() => undefined);
@@ -136,10 +174,10 @@ function startDeck(deck: Deck, url: string, fade_seconds: number, from_time: num
     deck.url = url;
     const token = ++deck.load_token;
     has_called_ending = false;
-    void getTrackBlobUrl(url, (track_url) => decks.some((deck) => deck.url === track_url))
+    void getTrackBlobUrl(url, (track_url) => decks.some((entry) => entry.url === track_url))
         .then((blob_url) =>
         {
-            if (deck.load_token !== token || deck.url !== url)
+            if (!decks.includes(deck) || deck.load_token !== token || deck.url !== url)
             {
                 return;
             }
@@ -147,7 +185,13 @@ function startDeck(deck: Deck, url: string, fade_seconds: number, from_time: num
             element.src = blob_url;
             if (from_time > 0)
             {
-                element.addEventListener('loadedmetadata', () => { element.currentTime = from_time; }, { once: true });
+                element.addEventListener('loadedmetadata', () =>
+                {
+                    if (deck.load_token === token && deck.url === url)
+                    {
+                        element.currentTime = from_time;
+                    }
+                }, { once: true });
             }
             deck.gain.gain.value = 0;
             const should_play = target.is_playing && target.url === url && decks[active_deck] === deck;
@@ -157,7 +201,14 @@ function startDeck(deck: Deck, url: string, fade_seconds: number, from_time: num
                 glide(deck.gain.gain, 1, fade_seconds);
             }
         })
-        .catch(() => undefined);
+        .catch(() =>
+        {
+            // Clear url on fetch failure so the deck is not wedged and retries next time
+            if (deck.load_token === token && deck.url === url)
+            {
+                deck.url = null;
+            }
+        });
 }
 
 function fadeOutAndPause(deck: Deck, seconds: number): void
@@ -169,7 +220,7 @@ function fadeOutAndPause(deck: Deck, seconds: number): void
         const should_play = target.is_playing && target.url !== null && decks[active_deck] === deck;
         if (!should_play)
         {
-            deck.element.pause();
+            pauseElementInternally(deck);
         }
     }, seconds * 1000 + 50);
 }
@@ -263,7 +314,7 @@ onContextChanged(() =>
     {
         resume_at = { url: deck.url, time: deck.element.currentTime };
     }
-    decks.forEach((old) => old.element.pause());
+    decks.forEach(pauseElementInternally);
     decks = [];
     deck_context = null;
     bus = null;

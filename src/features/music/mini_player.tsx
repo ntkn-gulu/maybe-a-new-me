@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react';
+import type { KeyboardEvent, MouseEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { getPressableProps } from '../../ui/pressable';
 import { HapticOverlay } from '../../ui/haptic_overlay';
@@ -41,14 +41,29 @@ export function MiniPlayer(props: MiniPlayerProps)
     const is_playing = useAmbientStore((state) => state.is_playing);
     const dismiss = useAmbientStore((state) => state.dismiss);
 
-    // Buttons inside the bar must not also open the Sound room
-    function onButton(action: () => void): (event: MouseEvent) => void
+    // Buttons inside the bar trigger without opening the Sound room
+    function onButton(action: () => void): {
+        onClick: (event: MouseEvent) => void;
+        onKeyDown: (event: KeyboardEvent) => void;
+    }
     {
-        return (event) =>
-        {
-            event.stopPropagation();
-            playSfx('tab');
-            action();
+        return {
+            onClick: (event) =>
+            {
+                event.stopPropagation();
+                playSfx('tab');
+                action();
+            },
+            onKeyDown: (event) =>
+            {
+                if (event.key === 'Enter' || event.key === ' ')
+                {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    playSfx('tab');
+                    action();
+                }
+            },
         };
     }
 
@@ -59,18 +74,22 @@ export function MiniPlayer(props: MiniPlayerProps)
             {is_open && (
                 <motion.div
                     className={`${styles.bar} sk-frame`}
-                    {...getPressableProps(props.onOpen)}
-                    aria-label={t('mini_player_open')}
                     initial={{ y: 16, scale: 0.94, opacity: 0 }}
                     animate={{ y: 0, scale: 1, opacity: 1, transition: { ...SPRING_POP, opacity: OPACITY_FADE } }}
                     exit={{ y: 12, scale: 0.96, opacity: 0, transition: { duration: 0.16 } }}
-                    whileTap={{ scale: 0.97 }}
                 >
-                    <MiniRecord is_playing={is_playing} />
-                    <span className={styles.text}>
-                        <span className={`mono_label ${styles.kicker}`}>{t('sound_room_kicker')}</span>
-                        <span className={styles.status}>{status}</span>
-                    </span>
+                    <div
+                        className={styles.open_area}
+                        {...getPressableProps(props.onOpen)}
+                        aria-label={t('mini_player_open')}
+                    >
+                        <MiniRecord is_playing={is_playing} />
+                        <span className={styles.text}>
+                            <span className={`mono_label ${styles.kicker}`}>{t('sound_room_kicker')}</span>
+                            <span className={styles.status}>{status}</span>
+                        </span>
+                        <HapticOverlay />
+                    </div>
                     <span className={styles.buttons}>
                         {!is_playing && (
                             <span
@@ -78,7 +97,7 @@ export function MiniPlayer(props: MiniPlayerProps)
                                 role="button"
                                 tabIndex={0}
                                 aria-label={t('mini_player_close')}
-                                onClick={onButton(dismiss)}
+                                {...onButton(dismiss)}
                             >
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>
                                 <HapticOverlay />
@@ -89,7 +108,7 @@ export function MiniPlayer(props: MiniPlayerProps)
                             role="button"
                             tabIndex={0}
                             aria-label={is_playing ? t('ambient_pause') : t('ambient_play')}
-                            onClick={onButton(toggleSoundRoom)}
+                            {...onButton(toggleSoundRoom)}
                         >
                             <svg viewBox="0 0 24 24" aria-hidden="true">
                                 {is_playing
@@ -99,7 +118,6 @@ export function MiniPlayer(props: MiniPlayerProps)
                             <HapticOverlay />
                         </span>
                     </span>
-                    <HapticOverlay />
                 </motion.div>
             )}
         </AnimatePresence>

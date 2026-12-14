@@ -4,7 +4,6 @@ import {
     AMBIENT_PRESETS,
     MAX_ACTIVE_LAYERS,
     getLayerLevel,
-    isFreeLayer,
     isLayerActive,
     isPresetApplied,
     type AmbientLayerId,
@@ -100,7 +99,7 @@ export function SoundRoomScreen()
                         is_active={isLayerActive(mix, layer)}
                         is_playing={is_playing && isLayerActive(mix, layer)}
                         level={getLayerLevel(mix, layer)}
-                        is_from_chests={!isFreeLayer(layer)}
+                        is_from_chests={false}
                         onToggle={() => toggleTile(layer)}
                         onLevel={(level) => setLayerLevel(layer, level)}
                     />

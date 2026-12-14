@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useSpring, type MotionValue } from 'motion/react';
 import { Screen } from '../../ui/screen';
 import { TactileButton } from '../../ui/tactile_button';
+import { HeadphonesIcon } from '../../ui/icons';
+import { SketchHeadphonesIcon } from '../../ui/sketch_icons';
 import { playSfx } from '../../sound/sfx_engine';
 import { OPACITY_FADE, SPRING_POP } from '../../ui/motion_presets';
 import { useT } from '../../i18n/use_t';
 import { useFocusStore, DEV_TIME_SCALE } from '../../stores/focus_store';
 import { useTodayProgress } from '../../stores/progress_store';
-import { useSettingsStore } from '../../stores/settings_store';
+import { IS_DEV_TOOLS_ENABLED, useSettingsStore } from '../../stores/settings_store';
 import { useArtStyle } from '../../stores/active_theme';
 import { detectDevice } from '../../stores/clock';
 import type { FocusLength } from '../../core/types';
@@ -65,19 +67,26 @@ function formatMinutes(minutes: number): string
     return `${String(minutes).padStart(2, '0')}:00`;
 }
 
-export function FocusScreen()
+interface FocusScreenProps
+{
+    onOpenSoundRoom?: () => void;
+}
+
+export function FocusScreen(props: FocusScreenProps)
 {
     const t = useT();
     const focus_length = useFocusStore((state) => state.selected_length);
     const setFocusLength = useFocusStore((state) => state.setSelectedLength);
     const start = useFocusStore((state) => state.start);
-    const is_dev_mode = useSettingsStore((state) => state.is_dev_mode);
+    const is_dev_mode = useSettingsStore((state) => IS_DEV_TOOLS_ENABLED && state.is_dev_mode);
     const toggleDevMode = useSettingsStore((state) => state.toggleDevMode);
     const today = useTodayProgress();
     const art_style = useArtStyle();
     const timer_skin = useTimerSkin();
     const [dev_toast, setDevToast] = useState<string | null>(null);
     const kicker_taps = useRef<number[]>([]);
+    const dev_toast_timer = useRef<number | null>(null);
+    const ratchet_timers = useRef<number[]>([]);
 
     const sweep_degrees = useSpring(focus_length * DEGREES_PER_MINUTE, DIAL_SPRING);
 
@@ -85,6 +94,15 @@ export function FocusScreen()
     {
         sweep_degrees.set(focus_length * DEGREES_PER_MINUTE);
     }, [focus_length, sweep_degrees]);
+
+    useEffect(() => () =>
+    {
+        if (dev_toast_timer.current !== null)
+        {
+            window.clearTimeout(dev_toast_timer.current);
+        }
+        ratchet_timers.current.forEach((timer) => window.clearTimeout(timer));
+    }, []);
 
     function chooseLength(length: FocusLength): void
     {
@@ -94,9 +112,11 @@ export function FocusScreen()
         }
         setFocusLength(length);
         // Ratchet clicks while the dial turns, like winding a kitchen timer
+        ratchet_timers.current.forEach((timer) => window.clearTimeout(timer));
+        ratchet_timers.current = [];
         for (let i = 0; i < RATCHET_CLICKS; i++)
         {
-            window.setTimeout(() => playSfx('tick'), i * RATCHET_INTERVAL_MS);
+            ratchet_timers.current.push(window.setTimeout(() => playSfx('tick'), i * RATCHET_INTERVAL_MS));
         }
     }
 
@@ -106,9 +126,13 @@ export function FocusScreen()
         start(detectDevice(), is_dev_mode);
     }
 
-    // 5 quick taps on the kicker toggle dev mode
+    // 5 quick taps on the kicker toggle dev mode (development builds only)
     function handleKickerTap(): void
     {
+        if (!IS_DEV_TOOLS_ENABLED)
+        {
+            return;
+        }
         const now = Date.now();
         kicker_taps.current = [...kicker_taps.current.filter((time) => now - time < DEV_TAP_WINDOW_MS), now];
         if (kicker_taps.current.length < DEV_MODE_TAPS)
@@ -119,15 +143,28 @@ export function FocusScreen()
         toggleDevMode();
         playSfx('sparkle');
         setDevToast(is_dev_mode ? t('dev_mode_off') : t('dev_mode_on', { n: DEV_TIME_SCALE }));
-        window.setTimeout(() => setDevToast(null), DEV_TOAST_MS);
+        if (dev_toast_timer.current !== null)
+        {
+            window.clearTimeout(dev_toast_timer.current);
+        }
+        dev_toast_timer.current = window.setTimeout(() => setDevToast(null), DEV_TOAST_MS);
     }
 
     const kicker = today.is_kept
         ? t('focus_kicker_done', { done: today.done })
         : t('focus_kicker', { n: today.done + 1, goal: today.target });
 
+    const sound_room_action = props.onOpenSoundRoom
+        ? (
+            <TactileButton size="sm" onClick={props.onOpenSoundRoom} aria_label={t('sound_room_tab')}>
+                {art_style === 'sketch' ? <SketchHeadphonesIcon /> : <HeadphonesIcon />}
+                <span>{t('sound_room_tab')}</span>
+            </TactileButton>
+        )
+        : undefined;
+
     return (
-        <Screen kicker={kicker} title={t('focus_title')} onKickerTap={handleKickerTap}>
+        <Screen kicker={kicker} title={t('focus_title')} action={sound_room_action} onKickerTap={IS_DEV_TOOLS_ENABLED ? handleKickerTap : undefined}>
             <TimerDial skin={timer_skin} art_style={art_style} sweep_degrees={sweep_degrees} />
 
             <div className={styles.time_row}>

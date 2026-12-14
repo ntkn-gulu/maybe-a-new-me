@@ -31,7 +31,9 @@ export function getEffectiveRates(chest_type: ChestType, pity: PityState): Recor
 
     if (chest_number >= PITY_LEGENDARY_SOFT_FROM)
     {
-        let bonus = (chest_number - PITY_LEGENDARY_SOFT_FROM + 1) * PITY_LEGENDARY_SOFT_STEP;
+        const raw_bonus = (chest_number - PITY_LEGENDARY_SOFT_FROM + 1) * PITY_LEGENDARY_SOFT_STEP;
+        const max_bonus = Math.max(0, 1 - rates.legendary);
+        let bonus = Math.min(raw_bonus, max_bonus);
         rates.legendary += bonus;
         // Take the bonus from the lowest rarities first
         for (const rarity of ['common', 'rare', 'epic'] as const)
@@ -142,15 +144,17 @@ export function exchangeShards(item_id: string, shards: number, owned_item_ids: 
 
 // Chests earned when a day is kept and the streak goes from prev to new.
 // Always a daily chest; a silver chest every 7th day in a row;
-// a milestone chest when the flame reaches a new tier.
-export function getChestsForKeptDay(prev_streak: number, new_streak: number): ChestType[]
+// a milestone chest the first time the flame reaches a given tier.
+export function getChestsForKeptDay(prev_streak: number, new_streak: number, claimed_milestone_tiers?: ReadonlySet<number>): ChestType[]
 {
     const chests: ChestType[] = ['daily'];
     if (new_streak > 0 && new_streak % SILVER_CHEST_EVERY_DAYS === 0)
     {
         chests.push('silver');
     }
-    if (getTierForStreak(new_streak).index > getTierForStreak(prev_streak).index)
+    const new_tier = getTierForStreak(new_streak).index;
+    const prev_tier = getTierForStreak(prev_streak).index;
+    if (new_tier > prev_tier && !claimed_milestone_tiers?.has(new_tier))
     {
         chests.push('milestone');
     }

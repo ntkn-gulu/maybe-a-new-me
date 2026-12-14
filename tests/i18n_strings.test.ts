@@ -32,10 +32,17 @@ describe('i18n strings', () =>
         }
     });
 
-    it('fills placeholders', () =>
+    it('fills placeholders and singular/plural forms', () =>
     {
         expect(translate('vi', 'focus_kicker', { n: 1, goal: 4 })).toBe('Phiên 1 / 4 hôm nay');
         expect(translate('en', 'journey_streak', { n: 7 })).toBe('7 day streak');
+        expect(translate('en', 'goal_slide_unit', { n: 1 })).toBe('session a day');
+        expect(translate('en', 'goal_slide_unit', { n: 3 })).toBe('sessions a day');
+        expect(translate('en', 'sport_slide_count', { n: 1 })).toBe('1 day a week');
+        expect(translate('en', 'sport_slide_count', { n: 2 })).toBe('2 days a week');
+        expect(translate('en', 'rewards_waiting', { n: 1 })).toBe('1 chest waiting');
+        expect(translate('en', 'rewards_waiting', { n: 0 })).toBe('0 chests waiting');
+        expect(translate('en', 'presence_countdown', { n: 1 })).toBe('1 second left');
     });
 });
 

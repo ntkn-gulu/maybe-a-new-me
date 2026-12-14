@@ -16,6 +16,8 @@ import { HapticOverlay } from '../../ui/haptic_overlay';
 import { useBatchSize, useInventoryStore } from '../../stores/inventory_store';
 import type { ChestBatch } from '../../core/inventory';
 import { TactileButton } from '../../ui/tactile_button';
+import { BadgeIcon } from '../../ui/icons';
+import { SketchBadgeIcon } from '../../ui/sketch_icons';
 import { ChestOpeningOverlay } from './chest_opening';
 import styles from './chest_screen.module.css';
 
@@ -55,7 +57,12 @@ const SPARKLES: Record<RarityKey, [number, number, number, number][]> = {
 
 const NUDGE_AFTER_TAPS = 3;
 
-export function ChestScreen()
+interface ChestScreenProps
+{
+    onOpenCollection?: () => void;
+}
+
+export function ChestScreen(props: ChestScreenProps)
 {
     const t = useT();
     const chest_controls = useAnimationControls();
@@ -93,8 +100,17 @@ export function ChestScreen()
     const is_nudging = chest_count === 0 && tap_count >= NUDGE_AFTER_TAPS;
     const words_key = chest_count > 0 ? 'rewards_tap_to_open' : (is_nudging ? 'rewards_nudge' : 'rewards_intro');
 
+    const collection_action = props.onOpenCollection
+        ? (
+            <TactileButton size="sm" onClick={props.onOpenCollection} aria_label={t('collection_title')}>
+                {art_style === 'sketch' ? <SketchBadgeIcon /> : <BadgeIcon />}
+                <span>{t('collection_title')}</span>
+            </TactileButton>
+        )
+        : undefined;
+
     return (
-        <Screen kicker={t('rewards_kicker')} title={t('rewards_title')}>
+        <Screen kicker={t('rewards_kicker')} title={t('rewards_title')} action={collection_action}>
             <div className={styles.hero}>
                 <div className={styles.glow} />
                 <motion.div

@@ -13,6 +13,7 @@ import {
 import type { Device, FocusLength, SessionRecord } from '../core/types';
 import { createId, getDayKeyAt } from './clock';
 import { useProgressStore } from './progress_store';
+import { IS_DEV_TOOLS_ENABLED } from './settings_store';
 
 // The session in progress. Every event goes through the pure state machine
 // in core/session_rules; this store only adds the clock, persistence (so a
@@ -40,7 +41,18 @@ interface FocusState
     recoverAfterReload: () => void;
 }
 
-const FOCUS_STORAGE_KEY = 'mnm-focus';
+export const FOCUS_STORAGE_KEY = 'mnm-focus';
+
+// Monotonic clock anchor inside this tab (never persisted, resets on reload)
+let last_monotonic_ms: number | null = null;
+
+function consumeMonotonicDelta(): number | undefined
+{
+    const now = performance.now();
+    const delta = last_monotonic_ms === null ? undefined : Math.max(0, now - last_monotonic_ms);
+    last_monotonic_ms = now;
+    return delta;
+}
 
 // Session time: real time, sped up in dev mode
 export function getSessionNow(state: Pick<FocusState, 'clock_origin' | 'time_scale'>): number
@@ -100,7 +112,8 @@ export const useFocusStore = create<FocusState>()(
                 start: (device, is_dev_mode) =>
                 {
                     const clock_origin = Date.now();
-                    const time_scale = is_dev_mode ? DEV_TIME_SCALE : 1;
+                    const time_scale = IS_DEV_TOOLS_ENABLED && is_dev_mode ? DEV_TIME_SCALE : 1;
+                    last_monotonic_ms = performance.now();
                     set({
                         clock_origin,
                         time_scale,
@@ -109,11 +122,31 @@ export const useFocusStore = create<FocusState>()(
                     });
                 },
 
-                tick: () => apply(tickSession),
-                appHidden: () => apply(onAppHidden),
-                appVisible: () => apply(onAppVisible),
-                answerCheck: () => apply(answerPresenceCheck),
-                giveUp: () => apply(giveUpSession),
+                tick: () =>
+                {
+                    const monotonic_delta = consumeMonotonicDelta();
+                    apply((session, now) => tickSession(session, now, monotonic_delta));
+                },
+                appHidden: () =>
+                {
+                    last_monotonic_ms = null;
+                    apply(onAppHidden);
+                },
+                appVisible: () =>
+                {
+                    last_monotonic_ms = performance.now();
+                    apply(onAppVisible);
+                },
+                answerCheck: () =>
+                {
+                    last_monotonic_ms = performance.now();
+                    apply(answerPresenceCheck);
+                },
+                giveUp: () =>
+                {
+                    last_monotonic_ms = null;
+                    apply(giveUpSession);
+                },
 
                 // Returns true when the session was saved as completed
                 submitNote: (note) =>
@@ -134,12 +167,17 @@ export const useFocusStore = create<FocusState>()(
                     return false;
                 },
 
-                dismiss: () => set({ session: null }),
+                dismiss: () =>
+                {
+                    last_monotonic_ms = null;
+                    set({ session: null });
+                },
 
                 // App was closed or reloaded while running: on a phone, the time it
                 // was closed counts as time away from the app.
                 recoverAfterReload: () =>
                 {
+                    last_monotonic_ms = null;
                     const { session } = get();
                     if (!session || session.status !== 'running')
                     {
@@ -149,6 +187,7 @@ export const useFocusStore = create<FocusState>()(
                     {
                         apply((current) => onAppHidden(current, current.last_seen_at));
                     }
+                    last_monotonic_ms = performance.now();
                     apply(onAppVisible);
                 },
             };

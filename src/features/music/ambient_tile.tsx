@@ -126,6 +126,15 @@ export function AmbientTile(props: AmbientTileProps)
         setIsPressed(false);
     }
 
+    function handlePointerLeave(): void
+    {
+        if (drag.current && !drag.current.is_dragging)
+        {
+            drag.current = null;
+            setIsPressed(false);
+        }
+    }
+
     const class_name = [
         styles.tile,
         props.is_active ? styles.active : '',
@@ -143,6 +152,7 @@ export function AmbientTile(props: AmbientTileProps)
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
+                onPointerLeave={handlePointerLeave}
                 onPointerCancel={handlePointerCancel}
                 onKeyDown={(event) =>
                 {
@@ -150,6 +160,13 @@ export function AmbientTile(props: AmbientTileProps)
                     {
                         event.preventDefault();
                         props.onToggle();
+                    }
+                    else if (props.is_active && (event.key === 'ArrowLeft' || event.key === 'ArrowRight'))
+                    {
+                        event.preventDefault();
+                        const step = event.key === 'ArrowRight' ? 0.1 : -0.1;
+                        props.onLevel(props.level + step);
+                        playSfx('tick');
                     }
                 }}
                 animate={{ y: is_pressed ? 4 : 0, scale: is_pressed ? 0.98 : 1 }}

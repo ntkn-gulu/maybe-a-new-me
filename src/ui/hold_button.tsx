@@ -52,6 +52,23 @@ export function HoldButton(props: HoldButtonProps)
             onPointerUp={cancel}
             onPointerLeave={cancel}
             onPointerCancel={cancel}
+            onKeyDown={(event) =>
+            {
+                if ((event.key === ' ' || event.key === 'Enter') && !event.repeat && !is_holding)
+                {
+                    event.preventDefault();
+                    begin();
+                }
+            }}
+            onKeyUp={(event) =>
+            {
+                if (event.key === ' ' || event.key === 'Enter')
+                {
+                    event.preventDefault();
+                    cancel();
+                }
+            }}
+            onBlur={cancel}
             onContextMenu={(event) => event.preventDefault()}
         >
             <motion.span

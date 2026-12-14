@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ModalCard } from '../../ui/modal_card';
 import { TactileButton } from '../../ui/tactile_button';
@@ -49,8 +49,11 @@ export function ItemSheet(props: ItemSheetProps)
         setLastItem(props.item);
     }
     const item = props.item ?? last_item;
+    const owned = useOwnedItemIds();
+    const is_hidden_label = item !== null && item.source === 'milestone' && !owned.has(item.id);
+    const aria_label = item ? (is_hidden_label ? t('collection_hidden_name') : t(itemNameKey(item.id))) : '';
     return (
-        <ModalCard is_open={props.item !== null} onClose={props.onClose} aria_label={item ? t(itemNameKey(item.id)) : ''}>
+        <ModalCard is_open={props.item !== null} onClose={props.onClose} aria_label={aria_label}>
             {item && <SheetBody key={item.id} item={item} tier_index={props.tier_index} onClose={props.onClose} />}
         </ModalCard>
     );
@@ -74,9 +77,16 @@ function SheetBody(props: SheetBodyProps)
     const buyWithShards = useInventoryStore((state) => state.buyWithShards);
     const [is_buy_armed, setIsBuyArmed] = useState(false);
     const [is_just_bought, setIsJustBought] = useState(false);
+    const preview_timers = useRef<number[]>([]);
     const art_style = useArtStyle();
     // A 3D-only timer skin in the sketch theme: it is kept, but the classic dial is drawn
     const is_hidden_here = item.slot === 'timer_skin' && !isSkinDrawnIn(getTimerSkinForItem(item.id), art_style);
+
+    useEffect(() =>
+    {
+        const timers = preview_timers.current;
+        return () => timers.forEach((timer) => window.clearTimeout(timer));
+    }, []);
 
     // An armed trade button calms down again if the second tap never comes
     useEffect(() =>
@@ -96,10 +106,12 @@ function SheetBody(props: SheetBodyProps)
 
     function listen(): void
     {
+        preview_timers.current.forEach((timer) => window.clearTimeout(timer));
+        preview_timers.current = [];
         const pack = getSoundPackForItem(item.id);
         for (const [name, delay_ms] of SOUND_PREVIEW)
         {
-            window.setTimeout(() => playSfx(name, 1, pack), delay_ms);
+            preview_timers.current.push(window.setTimeout(() => playSfx(name, 1, pack), delay_ms));
         }
     }
 

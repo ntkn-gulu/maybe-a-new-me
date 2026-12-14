@@ -4,9 +4,9 @@ import { persist } from 'zustand/middleware';
 import { buildDayRecord, buildDayRecords, type DayRecordInput } from '../core/day_records';
 import { createSchedule, getPendingChange, getValueForDay, scheduleChange, setupValue, type Schedule } from '../core/scheduled_value';
 import { computeStreak, getDayTarget, getSessionsToKeep, getStreakBreak, isDayKept, type StreakBreak, type StreakState } from '../core/streak_engine';
-import { canCheckInSport } from '../core/sport_rules';
+import { canCheckInSport, isCheckInNoteValid } from '../core/sport_rules';
 import type { DayKey, DayRecord, SessionRecord, SportCheckIn } from '../core/types';
-import { getTodayKey } from './clock';
+import { getTodayKey, useTodayKey } from './clock';
 
 // Long-term history: finished sessions, sport check-ins and the settings
 // schedules (goal, sport weekdays). Streak and daily progress are derived
@@ -81,21 +81,55 @@ export const useProgressStore = create<ProgressState>()(
                 };
             }),
 
-            // Ignored unless that day is a sport day without a check-in yet
+            // Ignored unless it is for today, today is a sport day without a check-in, and the note is valid
             checkInSport: (check_in) => set((state) =>
             {
-                const record = buildDayRecord(toInput(state, check_in.day_key), check_in.day_key);
+                const today = getTodayKey();
+                if (check_in.day_key !== today || !isCheckInNoteValid(check_in.note))
+                {
+                    return {};
+                }
+                const record = buildDayRecord(toInput(state, today), today);
                 if (!canCheckInSport(record))
                 {
                     return {};
                 }
-                return { sport_check_ins: [...state.sport_check_ins, check_in] };
+                return { sport_check_ins: [...state.sport_check_ins, { ...check_in, note: check_in.note.trim() }] };
             }),
 
             setCelebratedTier: (tier_index) => set({ celebrated_tier_index: tier_index }),
             setConsoledBreak: (break_day) => set({ consoled_break_day: break_day }),
         }),
-        { name: PROGRESS_STORAGE_KEY },
+        {
+            name: PROGRESS_STORAGE_KEY,
+            merge: (persisted, current) =>
+            {
+                const saved = (persisted && typeof persisted === 'object' ? persisted : {}) as Partial<ProgressState>;
+                const today = getTodayKey();
+                const first_day_key = typeof saved.first_day_key === 'string' && saved.first_day_key.length === 10
+                    ? saved.first_day_key
+                    : current.first_day_key;
+                const goal_schedule = Array.isArray(saved.goal_schedule) && saved.goal_schedule.length > 0
+                    ? saved.goal_schedule
+                    : createSchedule(DEFAULT_DAILY_GOAL, first_day_key || today);
+                const sport_weekday_schedule = Array.isArray(saved.sport_weekday_schedule) && saved.sport_weekday_schedule.length > 0
+                    ? saved.sport_weekday_schedule
+                    : createSchedule(DEFAULT_SPORT_WEEKDAYS, first_day_key || today);
+                return {
+                    ...current,
+                    ...saved,
+                    first_day_key,
+                    sessions: Array.isArray(saved.sessions) ? saved.sessions : [],
+                    sport_check_ins: Array.isArray(saved.sport_check_ins) ? saved.sport_check_ins : [],
+                    goal_schedule,
+                    sport_weekday_schedule,
+                    celebrated_tier_index: typeof saved.celebrated_tier_index === 'number' && Number.isFinite(saved.celebrated_tier_index)
+                        ? saved.celebrated_tier_index
+                        : 0,
+                    consoled_break_day: typeof saved.consoled_break_day === 'string' ? saved.consoled_break_day : null,
+                };
+            },
+        },
     ),
 );
 
@@ -103,13 +137,24 @@ export const useProgressStore = create<ProgressState>()(
 // done is a miss once it is over). persist only saves on the first change,
 // so save the fresh history now: the first day must not move to a later day
 // if the app is closed before anything happens.
-if (localStorage.getItem(PROGRESS_STORAGE_KEY) === null)
+try
 {
-    useProgressStore.setState({});
+    if (localStorage.getItem(PROGRESS_STORAGE_KEY) === null)
+    {
+        useProgressStore.setState({});
+    }
+}
+catch
+{
+    // Storage may be unavailable in restricted browsing contexts
 }
 
 function clampGoal(goal: number): number
 {
+    if (!Number.isFinite(goal))
+    {
+        return DEFAULT_DAILY_GOAL;
+    }
     return Math.min(MAX_DAILY_GOAL, Math.max(MIN_DAILY_GOAL, Math.round(goal)));
 }
 
@@ -151,7 +196,7 @@ export function useDayRecords(): DayRecord[]
     const goal_schedule = useProgressStore((state) => state.goal_schedule);
     const sport_weekday_schedule = useProgressStore((state) => state.sport_weekday_schedule);
     const first_day_key = useProgressStore((state) => state.first_day_key);
-    const today = getTodayKey();
+    const today = useTodayKey();
 
     return useMemo(
         () => buildDayRecords(toInput({ first_day_key, sessions, sport_check_ins, goal_schedule, sport_weekday_schedule }, today)),
@@ -174,8 +219,19 @@ export interface TodayProgress
 export function useTodayProgress(): TodayProgress
 {
     const records = useDayRecords();
+    const today = useTodayKey();
+    const sessions = useProgressStore((state) => state.sessions);
     const sport_check_ins = useProgressStore((state) => state.sport_check_ins);
-    const record = records[records.length - 1];
+    const goal_schedule = useProgressStore((state) => state.goal_schedule);
+    const sport_weekday_schedule = useProgressStore((state) => state.sport_weekday_schedule);
+    const first_day_key = useProgressStore((state) => state.first_day_key);
+
+    // Fallback prevents a crash when today < first_day_key (e.g. westward travel or clock moved back)
+    const record = useMemo(
+        () => records[records.length - 1]
+            ?? buildDayRecord(toInput({ first_day_key, sessions, sport_check_ins, goal_schedule, sport_weekday_schedule }, today), today),
+        [records, first_day_key, sessions, sport_check_ins, goal_schedule, sport_weekday_schedule, today],
+    );
 
     return useMemo(() => ({
         today: record.day_key,
@@ -192,7 +248,7 @@ export function useTodayProgress(): TodayProgress
 export function useStreak(): StreakState
 {
     const records = useDayRecords();
-    const today = getTodayKey();
+    const today = useTodayKey();
     return useMemo(() => computeStreak(records, today), [records, today]);
 }
 
@@ -200,7 +256,7 @@ export function useStreak(): StreakState
 export function useStreakBreak(): StreakBreak | null
 {
     const records = useDayRecords();
-    const today = getTodayKey();
+    const today = useTodayKey();
     return useMemo(() => getStreakBreak(records, today), [records, today]);
 }
 
@@ -213,7 +269,7 @@ export interface GoalSetting
 export function useGoalSetting(): GoalSetting
 {
     const goal_schedule = useProgressStore((state) => state.goal_schedule);
-    const today = getTodayKey();
+    const today = useTodayKey();
     const today_goal = getValueForDay(goal_schedule, today);
     const pending = getPendingChange(goal_schedule, today);
     return { today_goal, tomorrow_goal: pending ? pending.value : today_goal };
@@ -228,7 +284,7 @@ export interface SportWeekdaySetting
 export function useSportWeekdaySetting(): SportWeekdaySetting
 {
     const schedule = useProgressStore((state) => state.sport_weekday_schedule);
-    const today = getTodayKey();
+    const today = useTodayKey();
     const today_weekdays = getValueForDay(schedule, today);
     const pending = getPendingChange(schedule, today);
     return { today_weekdays, tomorrow_weekdays: pending ? pending.value : today_weekdays };

@@ -9,7 +9,7 @@ import { LanguageSwitch } from '../../ui/language_switch';
 import { OPACITY_FADE, SPRING_POP, SPRING_SLIDE } from '../../ui/motion_presets';
 import { playSfx } from '../../sound/sfx_engine';
 import { useT } from '../../i18n/use_t';
-import type { StringKey } from '../../i18n/strings';
+import { tierNameKey, type StringKey } from '../../i18n/strings';
 import { FLAME_TIERS } from '../../core/flame_tiers';
 import { FREEZE_EARN_EVERY_DAYS, SPORT_DAY_MIN_SESSIONS } from '../../core/streak_engine';
 import { LEAVE_GRACE_SECONDS, MAX_AWAY_SECONDS_PER_25_MIN, PRESENCE_RESPONSE_SECONDS } from '../../core/session_rules';
@@ -67,6 +67,8 @@ function OnboardingFlow()
     const t = useT();
     const art_style = useArtStyle();
     const finishOnboarding = useSettingsStore((state) => state.finishOnboarding);
+    const is_replaying = useSettingsStore((state) => state.is_replaying_onboarding);
+    const cancelOnboardingReplay = useSettingsStore((state) => state.cancelOnboardingReplay);
     const applyStartingSetup = useProgressStore((state) => state.applyStartingSetup);
     const has_history = useProgressStore((state) => state.sessions.length > 0 || state.sport_check_ins.length > 0);
     const goal_setting = useGoalSetting();
@@ -76,6 +78,7 @@ function OnboardingFlow()
     const [steps] = useState<StepId[]>(() => [...(getInstallPlatform() ? ['install' as const] : []), ...INTRO_STEPS, ...SETUP_STEPS]);
     const [step_index, setStepIndex] = useState(0);
     const [direction, setDirection] = useState(1);
+    const [preview_tier, setPreviewTier] = useState(0);
     // A fresh install starts with no sport days picked; a replay shows the current ones
     const [goal, setGoal] = useState(goal_setting.tomorrow_goal);
     const [weekdays, setWeekdays] = useState<number[]>(has_history ? sport_setting.tomorrow_weekdays : []);
@@ -117,6 +120,9 @@ function OnboardingFlow()
             );
             break;
         case 'streak':
+        {
+            const tier = FLAME_TIERS[preview_tier];
+            const is_locked_preview = preview_tier > SHOWN_TIERS;
             slide = (
                 <Slide
                     kicker={t('streak_slide_kicker')}
@@ -129,12 +135,29 @@ function OnboardingFlow()
                         freeze: FREEZE_EARN_EVERY_DAYS,
                     })}
                 >
-                    <div className={styles.strip}>
-                        <TierStrip reached_index={SHOWN_TIERS} selected_index={0} onSelect={() => undefined} />
+                    <div className={styles.streak_preview}>
+                        <Flame tier_index={preview_tier} size={130} is_mystery={is_locked_preview} />
+                        <Ribbon color={is_locked_preview ? 'ink' : 'blue'}>
+                            {is_locked_preview
+                                ? `🔒 ${t('journey_unlock_at', { n: tier.min_days })}`
+                                : `${t(tierNameKey(preview_tier))} · ${t('collection_unlock_days', { n: tier.min_days })}`}
+                        </Ribbon>
+                        <div className={styles.strip}>
+                            <TierStrip
+                                reached_index={SHOWN_TIERS}
+                                selected_index={preview_tier}
+                                onSelect={(index) =>
+                                {
+                                    playSfx('whoosh', 0.6);
+                                    setPreviewTier(index);
+                                }}
+                            />
+                        </div>
                     </div>
                 </Slide>
             );
             break;
+        }
         case 'chests':
             slide = (
                 <Slide kicker={t('chests_slide_kicker')} title={t('chests_slide_title')} body={t('chests_slide_body')}>
@@ -165,7 +188,7 @@ function OnboardingFlow()
                                     {goal}
                                 </motion.span>
                             </AnimatePresence>
-                            <span className="mono_label">{t('goal_slide_unit')}</span>
+                            <span className="mono_label">{t('goal_slide_unit', { n: goal })}</span>
                         </div>
                         <TactileButton size="md" is_disabled={goal >= MAX_DAILY_GOAL} onClick={() => changeGoal(1)} aria_label="+1"><span className={styles.goal_sign}>+</span></TactileButton>
                     </div>
@@ -234,14 +257,27 @@ function OnboardingFlow()
                     <div className={styles.top_right}>
                         {/* First screen: switch to Vietnamese before reading on */}
                         {step_index === 0 && <LanguageSwitch />}
-                        {is_intro && (
-                            <span
-                                {...getPressableProps(() => goTo(steps.indexOf('goal')))}
-                                className={`mono_label ${styles.skip}`}
-                            >
-                                {t('onboarding_skip')}
-                            </span>
-                        )}
+                        {is_replaying
+                            ? (
+                                <span
+                                    {...getPressableProps(() =>
+                                    {
+                                        playSfx('tab');
+                                        cancelOnboardingReplay();
+                                    })}
+                                    className={`mono_label ${styles.skip}`}
+                                >
+                                    {t('collection_close')}
+                                </span>
+                            )
+                            : is_intro && (
+                                <span
+                                    {...getPressableProps(() => goTo(steps.indexOf('goal')))}
+                                    className={`mono_label ${styles.skip}`}
+                                >
+                                    {t('onboarding_skip')}
+                                </span>
+                            )}
                     </div>
                 </div>
 

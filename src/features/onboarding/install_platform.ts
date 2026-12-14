@@ -20,6 +20,12 @@ interface InstallPromptEvent extends Event
 }
 
 let deferred_prompt: InstallPromptEvent | null = null;
+const prompt_listeners = new Set<() => void>();
+
+function notifyPromptListeners(): void
+{
+    prompt_listeners.forEach((listener) => listener());
+}
 
 // Chromium browsers (Chrome, Edge, Samsung Internet) fire this early when the
 // app can be installed; keep it for a one-tap install button
@@ -27,7 +33,14 @@ window.addEventListener('beforeinstallprompt', (event) =>
 {
     event.preventDefault();
     deferred_prompt = event as InstallPromptEvent;
+    notifyPromptListeners();
 });
+
+export function onInstallPromptChange(listener: () => void): () => void
+{
+    prompt_listeners.add(listener);
+    return () => prompt_listeners.delete(listener);
+}
 
 function isStandalone(): boolean
 {
@@ -95,6 +108,7 @@ export async function promptInstall(): Promise<boolean>
     }
     const prompt_event = deferred_prompt;
     deferred_prompt = null;
+    notifyPromptListeners();
     await prompt_event.prompt();
     const choice = await prompt_event.userChoice;
     return choice.outcome === 'accepted';

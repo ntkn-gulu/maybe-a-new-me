@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { HoldButton } from '../../ui/hold_button';
+import { getPressableProps } from '../../ui/pressable';
 import { isAudioStale, playSfx, unlockAudio } from '../../sound/sfx_engine';
 import { useT } from '../../i18n/use_t';
 import { getMaxAwayMs, getOpenPresenceCheck, getRemainingSeconds, PRESENCE_CHECKS_PER_25_MIN, type FocusGuardState } from '../../core/session_rules';
@@ -56,6 +57,7 @@ export function SessionRunning(props: SessionRunningProps)
             {is_sound_stale && (
                 <motion.div
                     className={styles.sound_banner}
+                    {...getPressableProps(handleTap)}
                     initial={{ y: -12, opacity: 0 }}
                     animate={{ y: 0, opacity: [0.6, 1, 0.6] }}
                     transition={{ y: { duration: 0.2 }, opacity: { duration: 1.6, repeat: Infinity } }}

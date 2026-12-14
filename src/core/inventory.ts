@@ -16,6 +16,7 @@ export interface Inventory
     pity: PityState;
     pending_chests: ChestType[];          // oldest first
     rewarded_day_key: DayKey | null;      // last kept day that already gave its chests
+    claimed_milestone_tiers: number[];    // flame tier indices that already gave their one-time milestone chest
     equipped: Record<ItemSlot, string>;
 }
 
@@ -36,8 +37,24 @@ export function createInventory(): Inventory
         pity: EMPTY_PITY,
         pending_chests: [...WELCOME_CHESTS],
         rewarded_day_key: null,
+        claimed_milestone_tiers: [],
         equipped,
     };
+}
+
+// Tiers already rewarded (also recognizes milestone flames saved before this list existed)
+export function getClaimedMilestoneTiers(inventory: Pick<Inventory, 'owned_item_ids'> & { claimed_milestone_tiers?: number[] }): Set<number>
+{
+    const claimed = new Set<number>(inventory.claimed_milestone_tiers ?? []);
+    for (const item_id of inventory.owned_item_ids)
+    {
+        const match = /^flame_tier_(\d+)$/.exec(item_id);
+        if (match)
+        {
+            claimed.add(Number(match[1]));
+        }
+    }
+    return claimed;
 }
 
 export function getOwnedSet(inventory: Inventory): Set<string>
@@ -51,19 +68,25 @@ function addOwned(inventory: Inventory, item_id: string): string[]
 }
 
 // Chests for keeping a day, given only once per day: a daily chest, a silver
-// chest every 7th day in a row, and on a new flame tier a milestone chest
-// plus that tier's flame color
+// chest every 7th day in a row, and on the first time reaching a flame tier
+// a milestone chest plus that tier's flame color
 export function rewardKeptDay(inventory: Inventory, day_key: DayKey, prev_streak: number, new_streak: number): Inventory
 {
     if (inventory.rewarded_day_key !== null && compareDayKeys(day_key, inventory.rewarded_day_key) <= 0)
     {
         return inventory;
     }
-    const chests = getChestsForKeptDay(prev_streak, new_streak);
+    const claimed = getClaimedMilestoneTiers(inventory);
+    const chests = getChestsForKeptDay(prev_streak, new_streak, claimed);
     let owned_item_ids = inventory.owned_item_ids;
+    let claimed_milestone_tiers = inventory.claimed_milestone_tiers ?? [];
     if (chests.includes('milestone'))
     {
-        const flame_id = getMilestoneFlameId(getTierForStreak(new_streak).index);
+        const tier_index = getTierForStreak(new_streak).index;
+        claimed_milestone_tiers = claimed_milestone_tiers.includes(tier_index)
+            ? claimed_milestone_tiers
+            : [...claimed_milestone_tiers, tier_index];
+        const flame_id = getMilestoneFlameId(tier_index);
         if (flame_id)
         {
             owned_item_ids = addOwned(inventory, flame_id);
@@ -72,6 +95,7 @@ export function rewardKeptDay(inventory: Inventory, day_key: DayKey, prev_streak
     return {
         ...inventory,
         owned_item_ids,
+        claimed_milestone_tiers,
         pending_chests: [...inventory.pending_chests, ...chests],
         rewarded_day_key: day_key,
     };
@@ -188,4 +212,28 @@ export function equipItem(inventory: Inventory, item_id: string, is_ownership_re
         return inventory;
     }
     return { ...inventory, equipped: { ...inventory.equipped, [item.slot]: item_id } };
+}
+
+// Replaces any unowned or unknown equipped slot with its default item
+export function sanitizeEquipped(inventory: Inventory): Inventory
+{
+    const defaults = createInventory().equipped;
+    const owned = getOwnedSet(inventory);
+    let changed = false;
+    const equipped = { ...defaults };
+
+    for (const slot of Object.keys(defaults) as ItemSlot[])
+    {
+        const current_id = inventory.equipped?.[slot];
+        const item = current_id ? getItem(current_id) : undefined;
+        if (item && item.slot === slot && owned.has(item.id))
+        {
+            equipped[slot] = item.id;
+        }
+        else if (current_id !== defaults[slot])
+        {
+            changed = true;
+        }
+    }
+    return changed ? { ...inventory, equipped } : inventory;
 }

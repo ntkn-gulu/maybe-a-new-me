@@ -1,5 +1,6 @@
 import { useInventoryStore } from './inventory_store';
-import { useSettingsStore } from './settings_store';
+import { IS_DEV_TOOLS_ENABLED, useSettingsStore } from './settings_store';
+import { useFocusStore } from './focus_store';
 
 // Which theme the app is drawn in. It comes from the theme item equipped in
 // the inventory; in dev mode a preview theme from Settings can override it.
@@ -68,14 +69,14 @@ export function getArtStyle(theme: AppTheme): ArtStyle
 function readActiveTheme(): AppTheme
 {
     const settings = useSettingsStore.getState();
-    return getActiveTheme(useInventoryStore.getState().equipped.theme, settings.dev_theme, settings.is_dev_mode);
+    return getActiveTheme(useInventoryStore.getState().equipped.theme, settings.dev_theme, IS_DEV_TOOLS_ENABLED && settings.is_dev_mode);
 }
 
 export function useActiveTheme(): AppTheme
 {
     const equipped_theme_id = useInventoryStore((state) => state.equipped.theme);
     const dev_theme = useSettingsStore((state) => state.dev_theme);
-    const is_dev_mode = useSettingsStore((state) => state.is_dev_mode);
+    const is_dev_mode = useSettingsStore((state) => IS_DEV_TOOLS_ENABLED && state.is_dev_mode);
     return getActiveTheme(equipped_theme_id, dev_theme, is_dev_mode);
 }
 
@@ -101,7 +102,8 @@ function applyActiveTheme(): void
         delete root.dataset.palette;
     }
     const theme_color = document.querySelector('meta[name="theme-color"]');
-    const page_color = getComputedStyle(root).getPropertyValue('--color-bg').trim();
+    const is_focus_running = useFocusStore.getState().session?.status === 'running';
+    const page_color = is_focus_running ? '#000000' : getComputedStyle(root).getPropertyValue('--color-bg').trim();
     if (theme_color && page_color)
     {
         theme_color.setAttribute('content', page_color);
@@ -111,3 +113,4 @@ function applyActiveTheme(): void
 applyActiveTheme();
 useSettingsStore.subscribe(applyActiveTheme);
 useInventoryStore.subscribe(applyActiveTheme);
+useFocusStore.subscribe(applyActiveTheme);

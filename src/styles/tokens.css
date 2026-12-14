@@ -11,6 +11,8 @@
     --color-ink: #141414;
     --color-ink-soft: #57534c;
     --color-ink-faint: #a49d92;
+    --color-ink-on-yellow: #141414;             /* always dark on yellow surfaces, even in dark palettes */
+    --backdrop-wash: rgba(242, 238, 231, 0.6);
 
     /* Extruded tiles: top face + darker side band (like a thick card) */
     --tile-face: #fbf8f3;

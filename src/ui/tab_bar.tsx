@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { playSfx } from '../sound/sfx_engine';
 import { triggerHaptic } from '../sound/haptic_hack';
@@ -79,6 +79,7 @@ interface TabBarProps
     sub_page: SubPageId | null;               // sub-page shown over the active tab's page
     onChange: (tab: TabId) => void;
     onSelectPage: (sub_page: SubPageId | null) => void;   // null = the tab's own page
+    badges?: Partial<Record<TabId, number>>;  // small count pill on tabs with waiting items (e.g. chests)
     accessory?: ReactNode;                    // shown just above the bar (the mini player); hidden while the stack is open
 }
 
@@ -87,6 +88,23 @@ export function TabBar(props: TabBarProps)
     const t = useT();
     const is_sketch = useArtStyle() === 'sketch';
     const [is_stack_open, setIsStackOpen] = useState(false);
+
+    useEffect(() =>
+    {
+        if (!is_stack_open)
+        {
+            return;
+        }
+        function handleKeyDown(event: KeyboardEvent): void
+        {
+            if (event.key === 'Escape')
+            {
+                setIsStackOpen(false);
+            }
+        }
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [is_stack_open]);
 
     const active_index = TABS.findIndex((tab) => tab.id === props.active_tab);
     const active_definition = TABS[active_index];
@@ -172,6 +190,7 @@ export function TabBar(props: TabBarProps)
                 {
                     const is_active = tab.id === props.active_tab;
                     const has_pages = is_active && tab.sub_pages !== undefined;
+                    const badge_count = props.badges?.[tab.id] ?? 0;
                     // An active tab shows the page it is on
                     const current_page = is_active ? tab.sub_pages?.find((page) => page.id === props.sub_page) : undefined;
                     const shown: PageButton = current_page ?? tab;
@@ -200,6 +219,11 @@ export function TabBar(props: TabBarProps)
                                 >
                                     <path d={is_sketch ? SKETCH_HINT_PATH : HINT_PATH} />
                                 </motion.svg>
+                            )}
+                            {badge_count > 0 && (
+                                <span className={styles.badge} aria-hidden="true">
+                                    {badge_count > 99 ? '99+' : badge_count}
+                                </span>
                             )}
                             <span className={styles.icon}>{is_sketch ? shown.sketch_icon : shown.icon}</span>
                             <span className={styles.label}>{t(shown.label_key)}</span>

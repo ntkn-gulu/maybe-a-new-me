@@ -19,15 +19,48 @@ const END_PADDING_SECONDS = 0.05;
 // takes about 23 MB of memory instead of 35 MB at 48 kHz
 const DECODE_RATE = 32_000;
 
+// Cap decoded PCM buffers in memory so tapping through layers never trips iOS Jetsam (~45-65 MB max)
+const MAX_CACHED_LAYERS = 3;
+
 export const AMBIENT_FILE_LAYERS: readonly AmbientLayerId[] = [
     'rain', 'waves', 'thunderstorm', 'night_train', 'night_field', 'creek', 'countryside', 'cafe',
 ];
 
 const loading = new Map<AmbientLayerId, Promise<AudioBuffer>>();
+const active_file_layers = new Set<AmbientLayerId>();
 
 export function isFileLayer(layer: AmbientLayerId): boolean
 {
     return AMBIENT_FILE_LAYERS.includes(layer);
+}
+
+// Tell the cache which layers are currently playing and evict oldest inactive buffers past the cap
+export function syncActiveAmbientFiles(active_layers: Iterable<AmbientLayerId>): void
+{
+    active_file_layers.clear();
+    for (const layer of active_layers)
+    {
+        if (isFileLayer(layer))
+        {
+            active_file_layers.add(layer);
+        }
+    }
+    evictOldestInactive();
+}
+
+function evictOldestInactive(): void
+{
+    for (const layer of loading.keys())
+    {
+        if (loading.size <= MAX_CACHED_LAYERS)
+        {
+            break;
+        }
+        if (!active_file_layers.has(layer))
+        {
+            loading.delete(layer);
+        }
+    }
 }
 
 function getFileUrl(layer: AmbientLayerId): string
@@ -64,16 +97,27 @@ async function fetchLoop(layer: AmbientLayerId): Promise<AudioBuffer>
     return makeSeamless(await decoder.decodeAudioData(data));
 }
 
-// The layer's seamless loop. Loaded once; a failed load (offline before the
-// first play) is forgotten so the next try downloads again.
+// The layer's seamless loop. Cached with an LRU cap; a failed load (offline
+// before the first play) is forgotten so the next try downloads again.
 export function loadAmbientFile(layer: AmbientLayerId): Promise<AudioBuffer>
 {
-    let promise = loading.get(layer);
-    if (!promise)
+    const cached = loading.get(layer);
+    if (cached)
     {
-        promise = fetchLoop(layer);
-        loading.set(layer, promise);
-        promise.catch(() => loading.delete(layer));
+        // Refresh recency order in the Map
+        loading.delete(layer);
+        loading.set(layer, cached);
+        return cached;
     }
+    const promise = fetchLoop(layer);
+    loading.set(layer, promise);
+    evictOldestInactive();
+    promise.catch(() =>
+    {
+        if (loading.get(layer) === promise)
+        {
+            loading.delete(layer);
+        }
+    });
     return promise;
 }

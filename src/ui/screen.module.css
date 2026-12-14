@@ -16,6 +16,27 @@
     margin-bottom: 16px;
 }
 
+.header_row
+{
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.header_text
+{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.header_action
+{
+    flex-shrink: 0;
+}
+
 .center
 {
     align-items: center;

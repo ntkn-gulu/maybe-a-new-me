@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { TactileButton } from '../../ui/tactile_button';
 import { getPressableProps } from '../../ui/pressable';
@@ -57,6 +57,26 @@ export function StreakCalendar(props: StreakCalendarProps)
     const [month_key, setMonthKey] = useState<MonthKey>(this_month);
     const [direction, setDirection] = useState(0);
     const [selected_day, setSelectedDay] = useState<DayKey>(props.today);
+    const previous_today = useRef<DayKey>(props.today);
+
+    // Follow the 4:00 AM rollover if the user had today selected
+    useEffect(() =>
+    {
+        if (previous_today.current === props.today)
+        {
+            return;
+        }
+        const prev_day = previous_today.current;
+        previous_today.current = props.today;
+        if (selected_day === prev_day)
+        {
+            setSelectedDay(props.today);
+        }
+        if (month_key === getMonthKey(prev_day))
+        {
+            setMonthKey(getMonthKey(props.today));
+        }
+    }, [props.today, selected_day, month_key]);
 
     const can_go_back = month_key > earliest_month;
     const can_go_forward = month_key < latest_month;
@@ -159,6 +179,8 @@ interface DayCellProps
 
 function DayCell(props: DayCellProps)
 {
+    const t = useT();
+    const date_format = useSettingsStore((state) => state.date_format);
     if (props.day_key === null)
     {
         return <span className={styles.blank} />;
@@ -167,6 +189,9 @@ function DayCell(props: DayCellProps)
     const day_key = props.day_key;
     const day_number = Number(day_key.slice(8));
     const is_tappable = props.result !== undefined;
+    const day_label = props.result
+        ? `${formatDayMonth(day_key, date_format)} · ${t(RESULT_LABEL_KEYS[props.result])}`
+        : formatDayMonth(day_key, date_format);
 
     const class_names = [styles.cell];
     if (props.result)
@@ -186,6 +211,7 @@ function DayCell(props: DayCellProps)
         <div
             {...getPressableProps(() => props.onSelect(day_key), !is_tappable)}
             className={class_names.join(' ')}
+            aria-label={day_label}
             aria-current={props.is_today ? 'date' : undefined}
         >
             {props.result === 'frozen' ? '❄' : day_number}

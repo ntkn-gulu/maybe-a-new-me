@@ -9,6 +9,7 @@ import {
     getOwnedSet,
     openChestBatch,
     openNextChest,
+    sanitizeEquipped,
     sortPullsForReveal,
     rewardKeptDay,
     type Inventory,
@@ -61,6 +62,21 @@ describe('rewardKeptDay', () =>
         const day_3 = rewardKeptDay(empty, '2026-11-17', 2, 3);
         expect(day_3.pending_chests).toEqual(['daily', 'milestone']);
         expect(day_3.owned_item_ids).toEqual(['flame_tier_1']);
+        expect(day_3.claimed_milestone_tiers).toContain(1);
+    });
+
+    it('gives each tier milestone chest only once even after a streak reset', () =>
+    {
+        const first_tier_1 = rewardKeptDay(empty, '2026-11-17', 2, 3);
+        expect(first_tier_1.pending_chests).toEqual(['daily', 'milestone']);
+
+        // Break on day 4, reach day 3 again: only a daily chest, no second milestone chest
+        const second_tier_1 = rewardKeptDay({ ...first_tier_1, pending_chests: [] }, '2026-11-21', 2, 3);
+        expect(second_tier_1.pending_chests).toEqual(['daily']);
+
+        // Legacy save owning flame_tier_1 without claimed_milestone_tiers still blocks re-farming
+        const legacy: Inventory = { ...empty, owned_item_ids: ['flame_tier_1'], claimed_milestone_tiers: [] };
+        expect(rewardKeptDay(legacy, '2026-11-22', 2, 3).pending_chests).toEqual(['daily']);
     });
 });
 
@@ -172,5 +188,18 @@ describe('equipItem', () =>
         expect(equipItem(owner, 'not_an_item')).toBe(owner);
         expect(equipItem(base, 'theme_sketch', false).equipped.theme).toBe('theme_sketch');
         expect(equipItem(base, 'not_an_item', false)).toBe(base);
+    });
+
+    it('sanitizes unowned items back to defaults', () =>
+    {
+        const base = createInventory();
+        const dev_equipped = equipItem(base, 'theme_sketch', false);
+        expect(dev_equipped.equipped.theme).toBe('theme_sketch');
+
+        const cleaned = sanitizeEquipped(dev_equipped);
+        expect(cleaned.equipped.theme).toBe('theme_classic');
+
+        const owned = equipItem({ ...base, owned_item_ids: ['theme_sketch'] }, 'theme_sketch');
+        expect(sanitizeEquipped(owned)).toBe(owned);
     });
 });

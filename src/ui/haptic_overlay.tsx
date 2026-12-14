@@ -10,9 +10,14 @@ import styles from './haptic_overlay.module.css';
 // The parent must be position: relative and must NOT be a <button>
 // (use getPressableProps on a div instead).
 
-// Safari 17.4+ renders <input type="checkbox" switch> as a switch.
-// React 18 types don't know the attribute, so it is passed through a spread.
+// Safari 17.4+ on iOS renders <input type="checkbox" switch> as a native haptic switch.
+// Desktop and Android do not benefit from it (Android uses navigator.vibrate) and rendering
+// the checkbox overlay there causes a faint tint artifact and steals pointer focus.
 const SWITCH_ATTRIBUTE = { switch: '' } as Record<string, string>;
+
+const IS_IOS_TOUCH = typeof navigator !== 'undefined'
+    && (/iPhone|iPad|iPod/.test(navigator.userAgent)
+        || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 
 interface HapticOverlayProps
 {
@@ -22,7 +27,7 @@ interface HapticOverlayProps
 export function HapticOverlay(props: HapticOverlayProps)
 {
     const is_haptic_enabled = useSettingsStore((state) => state.is_haptic_enabled);
-    if (!is_haptic_enabled || props.is_disabled)
+    if (!IS_IOS_TOUCH || !is_haptic_enabled || props.is_disabled)
     {
         return null;
     }

@@ -240,12 +240,13 @@ function LevelUpStage(props: LevelUpStageProps)
 
                 <motion.div
                     className={styles.actions}
+                    aria-hidden={!is_button_ready}
                     initial={{ y: 20, opacity: 0 }}
                     animate={is_button_ready ? { y: 0, opacity: 1 } : { y: 20, opacity: 0 }}
                     transition={{ y: SPRING_POP, opacity: OPACITY_FADE }}
                     style={{ pointerEvents: is_button_ready ? 'auto' : 'none' }}
                 >
-                    <TactileButton variant="accent" size="lg" is_full_width onClick={props.onClose}>
+                    <TactileButton variant="accent" size="lg" is_full_width is_disabled={!is_button_ready} onClick={props.onClose}>
                         {t('level_up_continue')}
                     </TactileButton>
                 </motion.div>

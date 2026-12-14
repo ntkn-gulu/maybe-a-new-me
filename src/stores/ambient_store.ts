@@ -83,7 +83,7 @@ export const useAmbientStore = create<AmbientState>()(
             pause: () => set({ is_playing: false }),
             // Close the mini player: stops the sound too
             dismiss: () => set({ is_playing: false, is_player_open: false }),
-            setVolume: (volume) => set({ volume: Math.min(1, Math.max(0, volume)) }),
+            setVolume: (volume) => set({ volume: Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 0.8 }),
         }),
         {
             name: AMBIENT_STORAGE_KEY,
@@ -91,8 +91,14 @@ export const useAmbientStore = create<AmbientState>()(
             // A saved mix may name layers that were replaced since
             merge: (persisted, current) =>
             {
-                const saved = persisted as Partial<AmbientState> | undefined;
-                return { ...current, ...saved, mix: keepKnownLayers(saved?.mix ?? current.mix) };
+                const saved = (persisted && typeof persisted === 'object' ? persisted : {}) as Partial<AmbientState>;
+                const valid_mix = saved.mix && typeof saved.mix === 'object' && Array.isArray(saved.mix.active) && saved.mix.levels && typeof saved.mix.levels === 'object'
+                    ? keepKnownLayers(saved.mix)
+                    : current.mix;
+                const volume = typeof saved.volume === 'number' && Number.isFinite(saved.volume)
+                    ? Math.min(1, Math.max(0, saved.volume))
+                    : current.volume;
+                return { ...current, ...saved, mix: valid_mix, volume };
             },
         },
     ),

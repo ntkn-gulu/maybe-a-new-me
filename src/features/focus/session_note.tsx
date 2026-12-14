@@ -27,6 +27,7 @@ export function SessionNote()
 
             <textarea
                 className={`${styles.note_input} sk-input`}
+                aria-label={t('note_title')}
                 value={note}
                 maxLength={140}
                 rows={3}

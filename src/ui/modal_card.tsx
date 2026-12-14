@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { OPACITY_FADE, SPRING_POP } from './motion_presets';
@@ -7,7 +7,7 @@ import styles from './modal_card.module.css';
 // A paper card that drops in over a dimmed backdrop. Rendered into <body>
 // so no transformed parent can trap its fixed position, and placed near the
 // top so the iPhone keyboard never covers a text field inside it.
-// Tapping the backdrop calls onClose.
+// Tapping the backdrop or pressing Escape calls onClose.
 
 interface ModalCardProps
 {
@@ -19,6 +19,24 @@ interface ModalCardProps
 
 export function ModalCard(props: ModalCardProps)
 {
+    const { is_open, onClose } = props;
+
+    useEffect(() =>
+    {
+        if (!is_open)
+        {
+            return;
+        }
+        function handleKeyDown(event: KeyboardEvent): void
+        {
+            if (event.key === 'Escape')
+            {
+                onClose();
+            }
+        }
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [is_open, onClose]);
     return createPortal(
         <AnimatePresence>
             {props.is_open && (

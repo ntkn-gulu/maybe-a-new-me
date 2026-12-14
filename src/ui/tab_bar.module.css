@@ -12,12 +12,12 @@
     margin: 0 auto;
 }
 
-/* A light paper wash behind the open stack; a tap on it folds the stack back */
+/* A paper/dark wash behind the open stack; a tap on it folds the stack back */
 .backdrop
 {
     position: fixed;
     inset: 0;
-    background: rgba(242, 238, 231, 0.6);
+    background: var(--backdrop-wash);
     animation: wash_in 0.18s ease-out;
     -webkit-tap-highlight-color: transparent;
 }
@@ -163,6 +163,28 @@
     stroke-width: 2.2;
     stroke-linecap: round;
     stroke-linejoin: round;
+}
+
+/* Waiting-item counter pinned over the icon shoulder (e.g. unopened chests) */
+.badge
+{
+    position: absolute;
+    top: 4px;
+    right: calc(50% - 24px);
+    z-index: 2;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: var(--radius-pill);
+    background: var(--color-flame);
+    color: #ffffff;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    box-shadow: 0 2px 0 var(--color-flame-side);
+    pointer-events: none;
 }
 
 /* Sketch theme: small handwriting is hard to read, so it is set larger */

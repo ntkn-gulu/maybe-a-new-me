@@ -8,6 +8,7 @@ import { CollectionScreen } from './features/rewards/collection_screen';
 import { SoundRoomScreen } from './features/music/sound_room_screen';
 import { MiniPlayer } from './features/music/mini_player';
 import { useAmbientStore } from './stores/ambient_store';
+import { useInventoryStore } from './stores/inventory_store';
 import { SettingsScreen } from './features/settings/settings_screen';
 import { FocusSessionLayer } from './features/focus/focus_session_layer';
 import { LevelUpGate } from './features/streak/level_up_gate';
@@ -30,16 +31,16 @@ import styles from './app.module.css';
 
 const DEFAULT_TAB: TabId = 'focus';
 
-function renderScreen(tab: TabId)
+function renderScreen(tab: TabId, onOpenSoundRoom: () => void, onOpenCollection: () => void)
 {
     switch (tab)
     {
         case 'streak':
             return <StreakScreen />;
         case 'focus':
-            return <FocusScreen />;
+            return <FocusScreen onOpenSoundRoom={onOpenSoundRoom} />;
         case 'rewards':
-            return <ChestScreen />;
+            return <ChestScreen onOpenCollection={onOpenCollection} />;
         case 'settings':
             return <SettingsScreen />;
     }
@@ -62,6 +63,7 @@ export function App()
     const [active_tab, setActiveTab] = useState<TabId>(DEFAULT_TAB);
     const [sub_page, setSubPage] = useState<SubPageId | null>(null);
     const is_player_open = useAmbientStore((state) => state.is_player_open);
+    const pending_chest_count = useInventoryStore((state) => state.pending_chests.length);
     const has_mini_player = is_player_open && sub_page !== 'sound_room';
 
     function changeTab(tab: TabId): void
@@ -76,6 +78,12 @@ export function App()
         setSubPage('sound_room');
     }
 
+    function openCollection(): void
+    {
+        setActiveTab('rewards');
+        setSubPage('collection');
+    }
+
     return (
         <div className={has_mini_player ? `${styles.app} ${styles.app_with_player}` : styles.app}>
             <AnimatePresence mode="wait" initial={false}>
@@ -88,7 +96,7 @@ export function App()
                     exit={{ opacity: 0, y: -6, scale: 0.99 }}
                     transition={{ duration: 0.16, ease: 'easeOut' }}
                 >
-                    {renderScreen(active_tab)}
+                    {renderScreen(active_tab, openSoundRoom, openCollection)}
                 </motion.main>
             </AnimatePresence>
             <AnimatePresence>
@@ -112,6 +120,7 @@ export function App()
                 sub_page={sub_page}
                 onChange={changeTab}
                 onSelectPage={setSubPage}
+                badges={{ rewards: pending_chest_count }}
                 accessory={has_mini_player ? <MiniPlayer onOpen={openSoundRoom} /> : undefined}
             />
             <FocusSessionLayer />

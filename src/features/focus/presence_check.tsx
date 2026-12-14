@@ -51,7 +51,7 @@ export function PresenceCheck(props: PresenceCheckProps)
     }
 
     return (
-        <div className={styles.presence}>
+        <div className={styles.presence} role="alertdialog" aria-modal="true" aria-label={t('presence_title')}>
             <motion.div
                 className={styles.presence_flash}
                 animate={{ opacity: [0.55, 1, 0.55] }}
@@ -65,7 +65,7 @@ export function PresenceCheck(props: PresenceCheckProps)
                 >
                     {t('presence_title')}
                 </motion.h2>
-                <span className={styles.presence_countdown}>{t('presence_countdown', { n: seconds_left })}</span>
+                <span className={styles.presence_countdown} role="status" aria-live="polite">{t('presence_countdown', { n: seconds_left })}</span>
                 <TactileButton variant="ink" size="lg" is_full_width onClick={answer}>
                     {t('presence_button')}
                 </TactileButton>

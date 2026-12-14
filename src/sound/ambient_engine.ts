@@ -1,6 +1,7 @@
 import type { AmbientLayerId } from '../core/ambient_mix';
 import { getContext, onContextChanged, setBackgroundPlaybackActive } from './audio_context';
 import { createKit, stopKit, type LayerKit } from './ambient_kit';
+import { syncActiveAmbientFiles } from './ambient_files';
 import { AMBIENT_RECIPES } from './ambient_layers';
 
 // Plays the ambient mix. The store hands over the wanted state (which
@@ -118,9 +119,11 @@ function reconcile(): void
     }
     if (wanted_layers.length === 0)
     {
+        syncActiveAmbientFiles([]);
         setBackgroundPlaybackActive('ambient', false);
         return;
     }
+    syncActiveAmbientFiles(wanted_layers);
     setBackgroundPlaybackActive('ambient', true);
     const context = getContext();
     glide(getBus(context).gain, toGain(target.volume), LEVEL_GLIDE_SECONDS);

@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import {
@@ -9,13 +10,14 @@ import {
     getBatchSize,
     openChestBatch,
     rewardKeptDay,
+    sanitizeEquipped,
     type ChestBatch,
     type Inventory,
 } from '../core/inventory';
-import type { ExchangeResult } from '../core/gacha_engine';
+import { EMPTY_PITY, type ExchangeResult } from '../core/gacha_engine';
 import { REWARD_CATALOG } from '../core/reward_catalog';
 import type { ChestType, DayKey } from '../core/types';
-import { useSettingsStore } from './settings_store';
+import { IS_DEV_TOOLS_ENABLED, useSettingsStore } from './settings_store';
 import { setSoundPack } from '../sound/sfx_engine';
 import { getSoundPackForItem } from '../sound/sound_packs';
 
@@ -45,6 +47,7 @@ function pickInventory(state: InventoryState): Inventory
         pity: state.pity,
         pending_chests: state.pending_chests,
         rewarded_day_key: state.rewarded_day_key,
+        claimed_milestone_tiers: state.claimed_milestone_tiers,
         equipped: state.equipped,
     };
 }
@@ -74,15 +77,77 @@ export const useInventoryStore = create<InventoryState>()(
             },
             equip: (item_id) => set(equipItem(pickInventory(get()), item_id, !isDevUnlockAll())),
         }),
-        { name: INVENTORY_STORAGE_KEY },
+        {
+            name: INVENTORY_STORAGE_KEY,
+            merge: (persisted, current) =>
+            {
+                const defaults = createInventory();
+                const saved = (persisted && typeof persisted === 'object' ? persisted : {}) as Partial<Inventory>;
+                const saved_pity = saved.pity && typeof saved.pity === 'object' ? saved.pity : EMPTY_PITY;
+                const since_epic = typeof saved_pity.since_epic === 'number' && Number.isFinite(saved_pity.since_epic)
+                    ? saved_pity.since_epic
+                    : 0;
+                const since_legendary = typeof saved_pity.since_legendary === 'number' && Number.isFinite(saved_pity.since_legendary)
+                    ? saved_pity.since_legendary
+                    : 0;
+                const saved_equipped = saved.equipped && typeof saved.equipped === 'object' ? saved.equipped : {};
+                const inventory: Inventory = {
+                    owned_item_ids: Array.isArray(saved.owned_item_ids) ? saved.owned_item_ids : defaults.owned_item_ids,
+                    shards: typeof saved.shards === 'number' && Number.isFinite(saved.shards) && saved.shards >= 0
+                        ? saved.shards
+                        : defaults.shards,
+                    pity: { since_epic, since_legendary },
+                    pending_chests: Array.isArray(saved.pending_chests) ? saved.pending_chests : defaults.pending_chests,
+                    rewarded_day_key: typeof saved.rewarded_day_key === 'string' ? saved.rewarded_day_key : null,
+                    claimed_milestone_tiers: Array.isArray(saved.claimed_milestone_tiers) ? saved.claimed_milestone_tiers : [],
+                    equipped: { ...defaults.equipped, ...saved_equipped },
+                };
+                return { ...current, ...inventory };
+            },
+        },
     ),
 );
 
+// Persist the initial inventory right away so a fresh install exports a restorable backup
+try
+{
+    if (localStorage.getItem(INVENTORY_STORAGE_KEY) === null)
+    {
+        useInventoryStore.setState({});
+    }
+}
+catch
+{
+    // Storage may be unavailable in restricted browsing contexts
+}
+
 function isDevUnlockAll(): boolean
 {
+    if (!IS_DEV_TOOLS_ENABLED)
+    {
+        return false;
+    }
     const settings = useSettingsStore.getState();
     return settings.is_dev_mode && settings.is_dev_unlock_all;
 }
+
+// Revert any unowned items equipped during dev unlock-all once dev preview is off
+function enforceOwnedEquipment(): void
+{
+    if (isDevUnlockAll())
+    {
+        return;
+    }
+    const current = pickInventory(useInventoryStore.getState());
+    const sanitized = sanitizeEquipped(current);
+    if (sanitized !== current)
+    {
+        useInventoryStore.setState({ equipped: sanitized.equipped });
+    }
+}
+
+enforceOwnedEquipment();
+useSettingsStore.subscribe(enforceOwnedEquipment);
 
 const ALL_ITEM_IDS = REWARD_CATALOG.map((item) => item.id);
 
@@ -90,8 +155,11 @@ const ALL_ITEM_IDS = REWARD_CATALOG.map((item) => item.id);
 export function useOwnedItemIds(): Set<string>
 {
     const owned_item_ids = useInventoryStore((state) => state.owned_item_ids);
-    const is_unlock_all = useSettingsStore((state) => state.is_dev_mode && state.is_dev_unlock_all);
-    return is_unlock_all ? new Set(ALL_ITEM_IDS) : getOwnedSet({ ...createInventory(), owned_item_ids });
+    const is_unlock_all = useSettingsStore((state) => IS_DEV_TOOLS_ENABLED && state.is_dev_mode && state.is_dev_unlock_all);
+    return useMemo(
+        () => (is_unlock_all ? new Set(ALL_ITEM_IDS) : getOwnedSet({ ...createInventory(), owned_item_ids })),
+        [is_unlock_all, owned_item_ids],
+    );
 }
 
 // How many chests "open all" would open now (0 when none wait)

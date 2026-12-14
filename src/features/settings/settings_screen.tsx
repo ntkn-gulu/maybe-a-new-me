@@ -2,7 +2,7 @@ import { Screen } from '../../ui/screen';
 import { TactileButton } from '../../ui/tactile_button';
 import { ToggleSwitch } from '../../ui/toggle_switch';
 import { SegmentedSwitch, type SegmentOption } from '../../ui/segmented_switch';
-import { useSettingsStore } from '../../stores/settings_store';
+import { IS_DEV_TOOLS_ENABLED, useSettingsStore } from '../../stores/settings_store';
 import type { AppTheme } from '../../stores/active_theme';
 import { useInventoryStore } from '../../stores/inventory_store';
 import { MAX_DAILY_GOAL, MIN_DAILY_GOAL, useGoalSetting, useProgressStore, useSportWeekdaySetting } from '../../stores/progress_store';
@@ -56,7 +56,7 @@ export function SettingsScreen()
     const setHapticEnabled = useSettingsStore((state) => state.setHapticEnabled);
     const date_format = useSettingsStore((state) => state.date_format);
     const setDateFormat = useSettingsStore((state) => state.setDateFormat);
-    const is_dev_mode = useSettingsStore((state) => state.is_dev_mode);
+    const is_dev_mode = useSettingsStore((state) => IS_DEV_TOOLS_ENABLED && state.is_dev_mode);
     const dev_theme = useSettingsStore((state) => state.dev_theme);
     const setDevTheme = useSettingsStore((state) => state.setDevTheme);
     const is_dev_unlock_all = useSettingsStore((state) => state.is_dev_unlock_all);

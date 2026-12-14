@@ -16,3 +16,6 @@ sketch_img/
 
 # Local-only: downloaded audio before processing (tools/prepare_ambient_audio.py)
 audio_source/
+
+# Build cache from tsc -b
+*.tsbuildinfo

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { createSeededRandom } from '../../core/rng';
 import { formatClock } from '../focus/format_time';
 import { getMusicPosition, seekMusic } from '../../sound/music_engine';
 import { playSfx } from '../../sound/sfx_engine';
+import { useT } from '../../i18n/use_t';
 import styles from './player_card.module.css';
 
 // The track as a waveform you can scrub: bars made from the track's id (the
@@ -38,24 +39,32 @@ function waveHeights(track_id: string): number[]
     return raw.map((value, index) => value * 0.6 + ((raw[index - 1] ?? value) + (raw[index + 1] ?? value)) * 0.2);
 }
 
-// Where the playing track is, read a few times a second
+// Where the playing track is, read a few times a second while playing
 function usePlaybackPosition(track_id: string, is_playing: boolean): { time: number; duration: number } | null
 {
-    const [position, setPosition] = useState(getMusicPosition());
+    const [position, setPosition] = useState(getMusicPosition);
     useEffect(() =>
     {
+        setPosition(getMusicPosition());
+        if (!is_playing)
+        {
+            return;
+        }
         const timer = window.setInterval(() => setPosition(getMusicPosition()), POSITION_POLL_MS);
         return () => window.clearInterval(timer);
     }, [track_id, is_playing]);
     return position;
 }
 
+const KEYBOARD_SEEK_SECONDS = 5;
+
 export function Waveform(props: WaveformProps)
 {
+    const t = useT();
     const position = usePlaybackPosition(props.track_id, props.is_playing);
     const [preview, setPreview] = useState<number | null>(null);     // where a drag would seek to (0..1)
     const box = useRef<HTMLDivElement>(null);
-    const heights = waveHeights(props.track_id);
+    const heights = useMemo(() => waveHeights(props.track_id), [props.track_id]);
 
     function fractionAt(event: PointerEvent<HTMLDivElement>): number
     {
@@ -81,9 +90,25 @@ export function Waveform(props: WaveformProps)
                 ref={box}
                 className={styles.wave_hit}
                 role="slider"
+                tabIndex={0}
+                aria-label={t('music_seek')}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={Math.round(played * 100)}
+                onKeyDown={(event) =>
+                {
+                    if (!position)
+                    {
+                        return;
+                    }
+                    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+                    {
+                        event.preventDefault();
+                        const delta = event.key === 'ArrowRight' ? KEYBOARD_SEEK_SECONDS : -KEYBOARD_SEEK_SECONDS;
+                        seekMusic(position.time + delta);
+                        playSfx('tick');
+                    }
+                }}
                 onPointerDown={(event) =>
                 {
                     if (position)
