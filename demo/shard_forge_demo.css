@@ -1,0 +1,543 @@
+/* Shard forge demo. Built only from the app's tokens, so the 3D theme, the
+   dark palettes and the sketch theme all follow. Moving parts animate with
+   transform / opacity only (no filters, no clip-path, no animated shadows). */
+
+.demo_page
+{
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    --tab-bar-height: 0px;
+}
+
+.demo_switches
+{
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    max-width: var(--content-max);
+    margin: 0 auto;
+    padding: calc(12px + var(--safe-top)) var(--gutter) 0;
+}
+
+/* ---------- Forge card ---------- */
+
+.forge_card
+{
+    --rarity: var(--rarity-rare);
+    --sk-fill: var(--tile-face);
+    position: relative;
+    margin-top: 20px;
+    padding: 14px 16px 16px;
+    border-radius: var(--radius-lg);
+    background: var(--tile-face);
+    box-shadow: 0 6px 0 var(--tile-side), var(--shadow-soft), inset 0 0 0 1.5px var(--tile-stroke);
+}
+
+.forge_rare
+{
+    --rarity: var(--rarity-rare);
+}
+
+.forge_epic
+{
+    --rarity: var(--rarity-epic);
+}
+
+.forge_legendary
+{
+    --rarity: var(--rarity-legendary);
+}
+
+.forge_head
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.forge_change
+{
+    padding: 4px 2px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.forge_body
+{
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 14px;
+    align-items: center;
+}
+
+/* The item's little well; sparks fly out of its middle */
+.forge_art
+{
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 96px;
+    height: 96px;
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    box-shadow: inset 0 0 0 1.5px var(--tile-stroke), inset 0 3px 0 var(--tile-side);
+    will-change: transform;
+}
+
+.forge_fill
+{
+    position: relative;
+}
+
+.forge_ghost
+{
+    opacity: 0.2;
+}
+
+/* The colored copy, seen through a window that rises with the progress */
+.forge_window
+{
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    will-change: transform;
+}
+
+.forge_window > div
+{
+    will-change: transform;
+}
+
+.forge_edge
+{
+    position: absolute;
+    top: 0;
+    left: 6%;
+    right: 6%;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--color-flame);
+    transition: opacity 0.2s;
+}
+
+.forge_gain
+{
+    position: absolute;
+    top: 4px;
+    right: -6px;
+    z-index: 3;
+    padding: 2px 7px;
+    border-radius: var(--radius-pill);
+    background: var(--color-flame);
+    color: #ffffff;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    pointer-events: none;
+}
+
+.forge_info
+{
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.forge_rarity
+{
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--rarity);
+}
+
+.forge_name
+{
+    margin: 2px 0 0;
+    overflow: hidden;
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.forge_segments
+{
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 4px;
+    margin: 10px 0 6px;
+}
+
+.forge_seg
+{
+    height: 10px;
+    border-radius: 3px;
+    background: var(--tile-side);
+    transform-origin: center bottom;
+}
+
+.forge_seg_lit
+{
+    background: var(--color-flame);
+    box-shadow: inset 0 -3px 0 var(--color-flame-side);
+}
+
+.forge_count
+{
+    align-self: flex-start;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-ink);
+    transform-origin: left center;
+}
+
+.forge_words
+{
+    margin: 12px 0 0;
+    font-size: 14px;
+    color: var(--color-ink-soft);
+}
+
+.forge_words_ready
+{
+    margin-bottom: 12px;
+    font-weight: 700;
+    color: var(--color-ink);
+}
+
+/* Ready: a ring in the rarity color that breathes (opacity only) */
+.forge_ready_ring
+{
+    position: absolute;
+    inset: -5px;
+    border: 2.5px solid var(--rarity);
+    border-radius: calc(var(--radius-lg) + 5px);
+    opacity: 0;
+    animation: forge_breathe 1.6s ease-in-out infinite;
+    pointer-events: none;
+}
+
+@keyframes forge_breathe
+{
+    50%
+    {
+        opacity: 0.85;
+    }
+}
+
+/* Hold-to-forge key: a light fill grows left to right while held */
+.forge_hold
+{
+    touch-action: none;
+}
+
+.forge_hold_face
+{
+    overflow: hidden;
+}
+
+.forge_hold_fill
+{
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: rgba(255, 255, 255, 0.3);
+    transform-origin: left center;
+    pointer-events: none;
+}
+
+.forge_hold_label
+{
+    position: relative;
+    z-index: 1;
+}
+
+/* Empty forge */
+.forge_empty_row
+{
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    margin: 10px 0 14px;
+}
+
+.forge_anvil
+{
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    box-shadow: inset 0 0 0 1.5px var(--tile-stroke), inset 0 3px 0 var(--tile-side);
+    color: var(--color-ink-faint);
+}
+
+.forge_empty_title
+{
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.forge_empty_words
+{
+    margin: 4px 0 0;
+    font-size: 14px;
+    line-height: 1.35;
+    color: var(--color-ink-soft);
+}
+
+/* ---------- Picker ---------- */
+
+.picker
+{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.picker_title
+{
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.05;
+}
+
+.picker_words
+{
+    margin: 0;
+    font-size: 14px;
+    color: var(--color-ink-soft);
+}
+
+.picker_cost_label
+{
+    text-align: center;
+}
+
+.picker_grid
+{
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+.picker_item
+{
+    --rarity: var(--rarity-rare);
+    --sk-fill: var(--tile-face);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 6px 10px;
+    border-radius: var(--radius-md);
+    background: var(--tile-face);
+    box-shadow: 0 4px 0 var(--tile-side), inset 0 0 0 1.5px var(--tile-stroke);
+    cursor: pointer;
+}
+
+.picker_epic
+{
+    --rarity: var(--rarity-epic);
+}
+
+.picker_legendary
+{
+    --rarity: var(--rarity-legendary);
+}
+
+.picker_item_on
+{
+    box-shadow: 0 4px 0 var(--tile-side), inset 0 0 0 2.5px var(--rarity);
+}
+
+.picker_name
+{
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+}
+
+/* ---------- Forged reveal ---------- */
+
+.reveal
+{
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-height: 100%;
+    max-width: var(--content-max);
+    margin: 0 auto;
+    padding: calc(40px + var(--safe-top)) var(--gutter) calc(28px + var(--safe-bottom));
+    text-align: center;
+}
+
+.reveal_stage
+{
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 260px;
+}
+
+.reveal_art
+{
+    position: relative;
+    z-index: 1;
+}
+
+.reveal_words
+{
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.reveal_rarity
+{
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--rarity);
+}
+
+.reveal_name
+{
+    margin: 0 0 10px;
+    font-family: var(--font-display);
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.05;
+}
+
+.reveal_actions
+{
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    margin-top: auto;
+    padding-top: 24px;
+}
+
+/* ---------- Demo-only bits ---------- */
+
+.demo_rest
+{
+    margin: 18px 0 0;
+    font-size: 13px;
+    text-align: center;
+    color: var(--color-ink-faint);
+}
+
+.demo_panel
+{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 22px;
+    padding: 14px;
+    border: 2px dashed var(--tile-side);
+    border-radius: var(--radius-md);
+}
+
+.demo_buttons
+{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.demo_note
+{
+    margin: 0;
+    font-size: 12px;
+    color: var(--color-ink-faint);
+}
+
+/* ---------- Sketch theme ---------- */
+
+/* Inked wells instead of 3D insets; the frames come from sk-frame */
+:root[data-theme="sketch"] .forge_art,
+:root[data-theme="sketch"] .forge_anvil
+{
+    border: 2px solid var(--color-ink);
+    border-radius: var(--sk-radius-alt, 14px);
+    box-shadow: none;
+}
+
+:root[data-theme="sketch"] .forge_seg
+{
+    border: 1.5px solid var(--color-ink);
+    background: transparent;
+}
+
+:root[data-theme="sketch"] .forge_seg_lit
+{
+    background: var(--color-flame);
+    box-shadow: none;
+}
+
+:root[data-theme="sketch"] .forge_ready_ring
+{
+    border-width: 3px;
+    border-radius: var(--sk-radius);
+}
+
+/* Small handwriting is hard to read, so it is set larger */
+:root[data-theme="sketch"] .forge_rarity,
+:root[data-theme="sketch"] .forge_count,
+:root[data-theme="sketch"] .forge_change,
+:root[data-theme="sketch"] .reveal_rarity
+{
+    font-size: 14.5px;
+}
+
+:root[data-theme="sketch"] .picker_name
+{
+    font-size: 14px;
+}
+
+@media (prefers-reduced-motion: reduce)
+{
+    .forge_ready_ring
+    {
+        animation: none;
+        opacity: 0.7;
+    }
+}
