@@ -19,3 +19,6 @@ audio_source/
 
 # Build cache from tsc -b
 *.tsbuildinfo
+
+# Local Claude Code skills (third-party, vetted, not part of the app)
+.claude/
