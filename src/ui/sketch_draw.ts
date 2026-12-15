@@ -92,6 +92,23 @@ export function ellipsePoints(center_x: number, center_y: number, radius_x: numb
     });
 }
 
+// Points around a rounded rectangle, clockwise from the top-left corner's end
+export function roundedRectPoints(x: number, y: number, width: number, height: number, radius: number, corner_steps: number = 4): Point[]
+{
+    const corners: Array<[number, number, number]> = [
+        [x + width - radius, y + radius, 0],
+        [x + width - radius, y + height - radius, 90],
+        [x + radius, y + height - radius, 180],
+        [x + radius, y + radius, 270],
+    ];
+    return corners.flatMap(([center_x, center_y, start]) =>
+        Array.from({ length: corner_steps + 1 }, (_, step) =>
+        {
+            const angle = ((start + (90 * step) / corner_steps) * Math.PI) / 180;
+            return [center_x + radius * Math.sin(angle), center_y - radius * Math.cos(angle)] as Point;
+        }));
+}
+
 // Adds points along every edge of a closed polygon (about one per `step`
 // units), so a wobble bends straight edges while corners stay sharp
 export function densifyPolygon(polygon: Point[], step: number): Point[]

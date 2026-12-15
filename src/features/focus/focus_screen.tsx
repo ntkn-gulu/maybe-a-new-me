@@ -18,6 +18,9 @@ import { ExtrudedTimerDial } from './extruded_timer_dial';
 import { RetroLcdDial } from './retro_lcd_dial';
 import { NixieDial } from './nixie_dial';
 import { NeonDial } from './neon_dial';
+import { SketchRetroLcdDial } from './sketch_retro_lcd_dial';
+import { SketchNixieDial } from './sketch_nixie_dial';
+import { SketchNeonDial } from './sketch_neon_dial';
 import { ExtrudedHourglassDial } from './extruded_hourglass_dial';
 import { SketchHourglassDial } from './sketch_hourglass_dial';
 import { useTimerSkin, type TimerSkin } from './timer_skins';
@@ -50,11 +53,11 @@ function TimerDial(props: { skin: TimerSkin; art_style: ArtStyle; sweep_degrees:
     switch (props.skin)
     {
         case 'retro_lcd':
-            return <RetroLcdDial sweep_degrees={props.sweep_degrees} />;
+            return is_sketch ? <SketchRetroLcdDial sweep_degrees={props.sweep_degrees} /> : <RetroLcdDial sweep_degrees={props.sweep_degrees} />;
         case 'nixie':
-            return <NixieDial sweep_degrees={props.sweep_degrees} />;
+            return is_sketch ? <SketchNixieDial sweep_degrees={props.sweep_degrees} /> : <NixieDial sweep_degrees={props.sweep_degrees} />;
         case 'neon':
-            return <NeonDial sweep_degrees={props.sweep_degrees} />;
+            return is_sketch ? <SketchNeonDial sweep_degrees={props.sweep_degrees} /> : <NeonDial sweep_degrees={props.sweep_degrees} />;
         case 'hourglass':
             return is_sketch ? <SketchHourglassDial sweep_degrees={props.sweep_degrees} /> : <ExtrudedHourglassDial sweep_degrees={props.sweep_degrees} />;
         default:

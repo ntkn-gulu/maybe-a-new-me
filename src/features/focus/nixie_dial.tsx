@@ -2,7 +2,7 @@ import type { MotionValue } from 'motion/react';
 import { useDialMinutes } from './skin_dial';
 import styles from './skin_dial.module.css';
 
-// "Nixie" timer skin (3D only): two glass tubes on a wooden base, the
+// "Nixie" timer skin (3D version; the sketch one is in sketch_nixie_dial.tsx): two glass tubes on a wooden base, the
 // minutes glowing in orange wire numerals. The glow is the same digit drawn
 // three times (wide and faint, medium, thin and bright), not an SVG filter.
 // Behind each lit digit an unlit "8" stays faintly visible, like the other

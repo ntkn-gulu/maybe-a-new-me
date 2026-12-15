@@ -2,7 +2,7 @@ import type { MotionValue } from 'motion/react';
 import { useDialMinutes } from './skin_dial';
 import styles from './skin_dial.module.css';
 
-// "Retro LCD" timer skin (3D only): a chunky plastic gadget with a green
+// "Retro LCD" timer skin (3D version; the sketch one is in sketch_retro_lcd_dial.tsx): a chunky plastic gadget with a green
 // LCD. A ring of 60 segments lights up to the session length and two
 // 7-segment digits show the minutes. Unlit segments stay faintly visible,
 // like on a real LCD. Plain polygons (viewBox 0 0 200 200).

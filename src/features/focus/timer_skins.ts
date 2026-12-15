@@ -2,9 +2,8 @@ import { useInventoryStore } from '../../stores/inventory_store';
 import { useArtStyle, type ArtStyle } from '../../stores/active_theme';
 
 // Timer skins (Collection items): how the Focus dial and the running
-// countdown look. Retro LCD, Nixie and Neon are 3D-only objects; the
-// Hourglass has a 3D and a sketch version. A skin that has no version for
-// the current art style falls back to the classic dial.
+// countdown look. Every skin has a 3D and a sketch version. A skin that has
+// no version for the current art style falls back to the classic dial.
 
 export type TimerSkin = 'classic' | 'retro_lcd' | 'nixie' | 'neon' | 'hourglass';
 
@@ -19,9 +18,9 @@ const SKIN_BY_ITEM: Record<string, TimerSkin> = {
 // Art styles each skin is drawn in
 const SKIN_ART_STYLES: Record<TimerSkin, readonly ArtStyle[]> = {
     classic: ['extruded', 'sketch'],
-    retro_lcd: ['extruded'],
-    nixie: ['extruded'],
-    neon: ['extruded'],
+    retro_lcd: ['extruded', 'sketch'],
+    nixie: ['extruded', 'sketch'],
+    neon: ['extruded', 'sketch'],
     hourglass: ['extruded', 'sketch'],
 };
 

@@ -2,7 +2,7 @@ import { motion, useTransform, type MotionValue } from 'motion/react';
 import { arcPath, useDialMinutes } from './skin_dial';
 import styles from './skin_dial.module.css';
 
-// "Neon" timer skin (3D only): a neon sign on a dark board. A pink tube
+// "Neon" timer skin (3D version; the sketch one is in sketch_neon_dial.tsx): a neon sign on a dark board. A pink tube
 // ring lights up from 12 o'clock to the session length (the rest of the
 // tube stays dark glass) and the minutes glow in cyan. Each glowing line is
 // drawn three times (wide faint, medium, thin bright core) instead of an
