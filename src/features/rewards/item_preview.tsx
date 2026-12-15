@@ -4,7 +4,7 @@ import type { ItemSlot } from '../../core/types';
 import { useArtStyle } from '../../stores/active_theme';
 import { densifyPolygon, ellipsePoints, samplePath, sketchOutline, SKETCH_INK } from '../../ui/sketch_draw';
 import { BadgeIcon, PaletteIcon, SoundIcon, TimerIcon } from '../../ui/icons';
-import { SketchBadgeIcon, SketchPaletteIcon, SketchSoundIcon, SketchTimerIcon } from '../../ui/sketch_icons';
+import { SketchBadgeIcon, SketchIcon, SketchPaletteIcon, SketchSoundIcon, SketchTimerIcon, hasSketchItemGlyph } from '../../ui/sketch_icons';
 import { getFlameColors } from '../streak/flame_palettes';
 import { MiniFlame } from '../streak/mini_flame';
 import { ItemGlyph, hasItemGlyph } from './item_glyphs';
@@ -13,8 +13,8 @@ import styles from './item_preview.module.css';
 // A small picture of an item for the Collection (card and detail sheet):
 // - flame colors: a mini flame painted with that color
 // - themes:       a swatch of the theme's paper, accent and ink
-// - other slots:  the item's own picture (item_glyphs.tsx) on a coin in its
-//                  tint in 3D; the slot's doodled icon on a disc in sketch
+// - other slots:  the item's own picture on a coin in its tint (3D:
+//                  item_glyphs.tsx) or on a doodled disc (sketch: sketch_icons.tsx)
 // - not owned:    a "?" (dashed box in 3D, a scribbled ring in sketch)
 // Plain vectors; the sketch lines are computed once at module load.
 
@@ -130,7 +130,9 @@ function DiscArt(props: { item: RewardItem; is_sketch: boolean; size: number })
                     <path d={SKETCH_DISC} fill="none" stroke={SKETCH_INK} strokeWidth={2} strokeLinecap="round" />
                 </svg>
                 <span className={styles.glyph} style={{ color: SKETCH_INK }}>
-                    <SlotGlyph slot={props.item.slot} is_sketch size={glyph_size} />
+                    {hasSketchItemGlyph(props.item.id)
+                        ? <SketchIcon name={props.item.id} size={glyph_size} />
+                        : <SlotGlyph slot={props.item.slot} is_sketch size={glyph_size} />}
                 </span>
             </span>
         );
