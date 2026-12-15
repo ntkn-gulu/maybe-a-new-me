@@ -8,8 +8,9 @@ import { HapticOverlay } from './haptic_overlay';
 import { MarkerFill } from './sketch_marks';
 import styles from './tactile_button.module.css';
 
-// A physical-feeling 3D button: the face sinks into its base on press,
-// springs back on release, with a sound + haptic at both moments.
+// A slim 3D key: the face sinks onto its thin side on press and its shadow
+// fades as it settles, then both spring back on release, with a sound +
+// haptic at both moments.
 
 export type TactileVariant = 'accent' | 'neutral' | 'ink';
 export type TactileSize = 'sm' | 'md' | 'lg';
@@ -26,27 +27,37 @@ interface TactileButtonProps
     aria_label?: string;
 }
 
-// Thickness of the button "side" in pixels, per size
-const DEPTH_BY_SIZE: Record<TactileSize, number> = { sm: 5, md: 7, lg: 10 };
+// Thickness of the key's "side" in pixels, per size
+export const TACTILE_DEPTH: Record<TactileSize, number> = { sm: 3, md: 4, lg: 5 };
 
 // How far a selected (latched) button stays sunk, as a share of depth
-const SELECTED_SINK_RATIO = 0.6;
+export const SELECTED_SINK_RATIO = 0.6;
+
+// Shadow strength while held / while latched (1 = resting on the page)
+export const PRESSED_SHADOW_OPACITY = 0.35;
+const SELECTED_SHADOW_OPACITY = 0.6;
+
+// The shadow fades quickly and must not bounce like the spring
+export const SHADOW_FADE = { duration: 0.12, ease: 'easeOut' } as const;
 
 export function TactileButton(props: TactileButtonProps)
 {
     const variant = props.variant ?? 'neutral';
     const size = props.size ?? 'md';
-    const depth = DEPTH_BY_SIZE[size];
+    const depth = TACTILE_DEPTH[size];
     const [is_pressed, setIsPressed] = useState(false);
 
     let sink = 0;
+    let shadow_opacity = 1;
     if (is_pressed)
     {
         sink = depth;
+        shadow_opacity = PRESSED_SHADOW_OPACITY;
     }
     else if (props.is_selected)
     {
         sink = depth * SELECTED_SINK_RATIO;
+        shadow_opacity = SELECTED_SHADOW_OPACITY;
     }
 
     function handlePointerDown(): void
@@ -98,6 +109,12 @@ export function TactileButton(props: TactileButtonProps)
             onPointerLeave={handlePointerUp}
             onPointerCancel={handlePointerUp}
         >
+            <motion.span
+                className={styles.shadow}
+                style={{ top: depth }}
+                animate={{ opacity: shadow_opacity }}
+                transition={SHADOW_FADE}
+            />
             <span className={`${styles.base} sk-hatch-block`} style={{ top: depth }} />
             <motion.span
                 className={variant === 'accent' ? `${styles.face} sk-frame sk-flat sk-marker` : `${styles.face} sk-frame sk-flat`}

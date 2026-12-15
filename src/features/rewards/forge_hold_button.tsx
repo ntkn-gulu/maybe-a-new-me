@@ -4,6 +4,7 @@ import { playSfx } from '../../sound/sfx_engine';
 import { triggerHaptic } from '../../sound/haptic_hack';
 import { SPRING_PRESS } from '../../ui/motion_presets';
 import { MarkerFill } from '../../ui/sketch_marks';
+import { PRESSED_SHADOW_OPACITY, SELECTED_SINK_RATIO, SHADOW_FADE, TACTILE_DEPTH } from '../../ui/tactile_button';
 import tactile from '../../ui/tactile_button.module.css';
 import styles from './forge.module.css';
 
@@ -21,9 +22,9 @@ interface ForgeHoldButtonProps
     onConfirm: () => void;
 }
 
-// Same depth as a large TactileButton
-const DEPTH = 10;
-const HELD_SINK = 6;
+// Same depth as a large TactileButton; held, it stays part-way sunk
+const DEPTH = TACTILE_DEPTH.lg;
+const HELD_SINK = DEPTH * SELECTED_SINK_RATIO;
 
 export function ForgeHoldButton(props: ForgeHoldButtonProps)
 {
@@ -108,6 +109,12 @@ export function ForgeHoldButton(props: ForgeHoldButtonProps)
                 }
             }}
         >
+            <motion.span
+                className={tactile.shadow}
+                style={{ top: DEPTH }}
+                animate={{ opacity: is_holding ? PRESSED_SHADOW_OPACITY : 1 }}
+                transition={SHADOW_FADE}
+            />
             <span className={`${tactile.base} sk-hatch-block`} style={{ top: DEPTH }} />
             <motion.span
                 className={`${tactile.face} sk-frame sk-flat sk-marker ${styles.hold_face}`}

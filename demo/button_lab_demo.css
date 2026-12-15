@@ -1,0 +1,269 @@
+/* Button Lab demo page */
+
+html,
+body,
+#root
+{
+    height: auto;
+    min-height: 100%;
+}
+
+.lab
+{
+    --lab-shadow-near: rgba(60, 45, 25, 0.16);   /* tight contact shadow */
+    --lab-shadow-far: rgba(60, 45, 25, 0.10);    /* soft ambient lift */
+    padding: 24px 16px 64px;
+}
+
+:root[data-palette="midnight"] .lab
+{
+    --lab-shadow-near: rgba(0, 0, 0, 0.40);
+    --lab-shadow-far: rgba(0, 0, 0, 0.30);
+}
+
+.lab_head
+{
+    max-width: 1220px;
+    margin: 0 auto 20px;
+}
+
+.lab_head h1
+{
+    margin: 0 0 6px;
+    font-family: var(--font-display);
+    font-size: 28px;
+}
+
+.lab_head p
+{
+    margin: 0 0 12px;
+    color: var(--color-ink-soft);
+}
+
+.lab_toggle
+{
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--color-bg-deep);
+}
+
+.lab_toggle button
+{
+    padding: 6px 14px;
+    border: none;
+    border-radius: var(--radius-pill);
+    background: none;
+    cursor: pointer;
+}
+
+.lab_toggle button.on
+{
+    background: var(--btn-ink-face);
+    color: var(--btn-ink-text);
+}
+
+.lab_columns
+{
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 20px;
+}
+
+/* One iPhone-wide column */
+.lab_phone
+{
+    width: 393px;
+    max-width: 100%;
+    padding: 20px;
+    border-radius: 32px;
+    background: var(--color-bg);
+    box-shadow: inset 0 0 0 1px var(--tile-stroke);
+}
+
+.lab_name
+{
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 20px;
+}
+
+.lab_words
+{
+    min-height: 40px;
+    margin: 4px 0 20px;
+    color: var(--color-ink-soft);
+    font-size: 14px;
+}
+
+.lab_row
+{
+    display: flex;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.lab_row_end
+{
+    justify-content: flex-end;
+}
+
+.lab_row_center
+{
+    justify-content: center;
+}
+
+.lab_stack
+{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 28px;
+}
+
+.lab_caption
+{
+    margin: 6px 0 0;
+    color: var(--color-ink-faint);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-align: center;
+}
+
+/* ---- B and C buttons ---- */
+
+.lab_button
+{
+    position: relative;
+    display: inline-block;
+    padding-bottom: var(--depth);
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    outline: none;
+}
+
+/* Keep the tap area at least 44px tall even when the button looks smaller */
+.lab_button::before
+{
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((var(--face) + var(--depth) - 44px) / 2)) 0;
+}
+
+.lab_button.full_width
+{
+    display: block;
+    width: 100%;
+}
+
+.lab_button.sm { --radius: 11px; }
+.lab_button.md { --radius: 14px; }
+.lab_button.lg { --radius: 16px; }
+
+/* Shadow on its own layer so pressing only fades opacity (cheap on iPhone) */
+.lab_shadow
+{
+    position: absolute;
+    inset: var(--depth) 2px 0;
+    border-radius: var(--radius);
+    box-shadow: 0 1px 2px var(--lab-shadow-near), 0 6px 14px var(--lab-shadow-far);
+    pointer-events: none;
+}
+
+.lab_button.accent .lab_shadow
+{
+    box-shadow: 0 1px 2px var(--lab-shadow-near), 0 6px 16px var(--color-accent-glow);
+}
+
+/* B: the thin side under the face */
+.lab_base
+{
+    position: absolute;
+    inset: var(--depth) 0 0;
+    border-radius: var(--radius);
+}
+
+.lab_face
+{
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: var(--face);
+    padding: 0 16px;
+    overflow: hidden;
+    border-radius: var(--radius);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* C: a light wash that fades in under the finger */
+.lab_dim
+{
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.08);
+    opacity: 0;
+    pointer-events: none;
+}
+
+.lab_button.sm .lab_face { padding: 0 14px; font-size: 14px; }
+.lab_button.md .lab_face { padding: 0 20px; font-size: 16px; }
+.lab_button.lg .lab_face { padding: 0 24px; font-size: 17px; letter-spacing: -0.01em; }
+
+/* Colors: B lights the face from the top (1px lip) and darkens its lower
+   edge a touch so it reads as a key, not a sticker on a slab */
+.lab_button.neutral .lab_base { background: var(--btn-neutral-side); }
+.lab_button.neutral .lab_face
+{
+    background: var(--btn-neutral-face);
+    color: var(--color-ink);
+    box-shadow: inset 0 0 0 1px var(--tile-stroke), inset 0 1px 0 var(--btn-highlight);
+}
+
+.lab_button.ink .lab_base { background: var(--btn-ink-side); }
+.lab_button.ink .lab_face
+{
+    background: var(--btn-ink-face);
+    color: var(--btn-ink-text);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.lab_button.accent .lab_base { background: var(--color-accent-side); }
+.lab_button.accent .lab_face
+{
+    background: var(--color-accent);
+    color: #ffffff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30);
+}
+
+.lab_button.refined .lab_face
+{
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), inset 0 -2px 0 rgba(0, 0, 0, 0.08);
+}
+
+.lab_button.refined.neutral .lab_face
+{
+    box-shadow: inset 0 0 0 1px var(--tile-stroke), inset 0 1px 0 var(--btn-highlight), inset 0 -2px 0 rgba(0, 0, 0, 0.05);
+}
+
+/* Selected: ink face (B stays sunk, C lies flat) */
+.lab_button.neutral.selected .lab_base { background: var(--btn-ink-side); }
+.lab_button.neutral.selected .lab_face
+{
+    background: var(--btn-ink-face);
+    color: var(--btn-ink-text);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.lab_button.ink .lab_dim,
+.lab_button.neutral.selected .lab_dim
+{
+    background: rgba(255, 255, 255, 0.10);
+}

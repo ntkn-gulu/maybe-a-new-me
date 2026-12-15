@@ -57,6 +57,8 @@
     /* Depth */
     --shadow-soft: 0 14px 30px rgba(60, 45, 25, 0.12);
     --shadow-contact: 0 3px 0 rgba(60, 45, 25, 0.08);
+    --shadow-key: 0 1px 2px rgba(60, 45, 25, 0.16), 0 6px 14px rgba(60, 45, 25, 0.10);   /* tight shadow under a 3D key */
+    --shadow-key-near: 0 1px 2px rgba(60, 45, 25, 0.16);                                  /* contact part alone, under the accent glow */
 
     /* Type */
     --font-display: "Space Grotesk", -apple-system, system-ui, "Segoe UI", sans-serif;
@@ -69,4 +71,5 @@
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --gutter: 20px;
     --content-max: 520px;
+    --wide-button-max: 232px;   /* "full width" buttons stop at about 2/3 of a phone */
 }

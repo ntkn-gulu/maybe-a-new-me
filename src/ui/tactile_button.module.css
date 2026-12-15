@@ -19,24 +19,45 @@
     outline-offset: 3px;
 }
 
-/* The "side" (thickness) of the button, visible below the face */
+/* Small keys look shorter than 44px, so the tap area reaches past them */
+.sm::before
+{
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+}
+
+/* Tight shadow under the key, on its own layer: pressing only fades its
+   opacity, so the key seems to settle onto the page */
+.shadow
+{
+    position: absolute;
+    inset: 0 2px;
+    border-radius: var(--key-radius);
+    box-shadow: var(--shadow-key);
+    pointer-events: none;
+}
+
+/* The thin "side" of the key, visible below the face */
 .base
 {
     position: absolute;
-    inset: 0;
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-soft);
+    right: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: var(--key-radius);
 }
 
-/* The top surface that moves */
+/* The top surface that moves. A 1px light lip on top and a slightly darker
+   lower edge make it read as a key rather than a sticker on a slab. */
 .face
 {
     position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    border-radius: var(--radius-md);
+    gap: 6px;
+    border-radius: var(--key-radius);
     font-weight: 700;
     letter-spacing: 0;
     white-space: nowrap;
@@ -53,13 +74,17 @@
     --sk-fill: var(--btn-neutral-face);         /* fill in the sketch theme */
     background: var(--btn-neutral-face);
     color: var(--color-ink);
-    box-shadow: inset 0 0 0 1.5px var(--tile-stroke), inset 0 2px 0 var(--btn-highlight);
+    box-shadow: inset 0 0 0 1px var(--tile-stroke), inset 0 1px 0 var(--btn-highlight), inset 0 -2px 0 rgba(0, 0, 0, 0.05);
+}
+
+.accent .shadow
+{
+    box-shadow: var(--shadow-key-near), 0 6px 16px var(--color-accent-glow);
 }
 
 .accent .base
 {
     background: var(--color-accent-side);
-    box-shadow: var(--shadow-soft), 0 10px 30px var(--color-accent-glow);
 }
 
 .accent .face
@@ -67,8 +92,7 @@
     --sk-fill: var(--color-accent);
     background: var(--color-accent);
     color: #ffffff;
-    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28);
-    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.15);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -2px 0 rgba(0, 0, 0, 0.08);
 }
 
 .ink .base
@@ -81,7 +105,7 @@
     --sk-fill: var(--btn-ink-face);
     background: var(--btn-ink-face);
     color: var(--btn-ink-text);
-    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -2px 0 rgba(0, 0, 0, 0.08);
 }
 
 /* Latched (selected) state: ink face, reads as "pushed in" */
@@ -90,7 +114,7 @@
     --sk-fill: var(--btn-ink-face);
     background: var(--btn-ink-face);
     color: var(--btn-ink-text);
-    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .neutral.selected .base
@@ -98,54 +122,65 @@
     background: var(--btn-ink-side);
 }
 
-/* Sizes */
-.sm .face
+/* Sizes (face heights; the side depth comes from TACTILE_DEPTH) */
+.sm
 {
-    min-height: 40px;
-    padding: 0 16px;
-    font-size: 14px;
-    border-radius: var(--radius-sm);
+    --key-radius: 11px;
 }
 
-.sm .base
+.sm .face
 {
-    border-radius: var(--radius-sm);
+    min-height: 34px;
+    padding: 0 14px;
+    font-size: 14px;
+}
+
+.md
+{
+    --key-radius: 14px;
 }
 
 .md .face
 {
-    min-height: 52px;
-    padding: 0 22px;
+    min-height: 42px;
+    padding: 0 20px;
     font-size: 16px;
+}
+
+.lg
+{
+    --key-radius: 16px;
 }
 
 .lg .face
 {
-    min-height: 68px;
-    padding: 0 28px;
+    min-height: 50px;
+    padding: 0 24px;
     font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 22px;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-    border-radius: var(--radius-lg);
+    font-size: 17px;
+    letter-spacing: -0.01em;
 }
 
-.lg .base
-{
-    border-radius: var(--radius-lg);
-}
-
+/* Fills a grid cell or a short row, but alone on a phone it stops at about
+   2/3 of the width and sits in the middle */
 .full_width
 {
     display: block;
     width: 100%;
+    max-width: var(--wide-button-max);
+    margin-inline: auto;
 }
 
 .disabled
 {
     opacity: 0.4;
     cursor: not-allowed;
+}
+
+/* The sketch theme draws depth with hatching, not shadows */
+:global(:root[data-theme="sketch"]) .shadow
+{
+    display: none;
 }
 
 /* Sketch theme: ink lettering on the marker-colored accent button, with a

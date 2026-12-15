@@ -85,5 +85,7 @@
     --btn-ink-text: #161a2e;
     --shadow-soft: 0 14px 30px rgba(0, 0, 0, 0.35);
     --shadow-contact: 0 3px 0 rgba(0, 0, 0, 0.3);
+    --shadow-key: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 14px rgba(0, 0, 0, 0.3);
+    --shadow-key-near: 0 1px 2px rgba(0, 0, 0, 0.4);
     --backdrop-wash: rgba(10, 13, 27, 0.65);
 }
