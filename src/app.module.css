@@ -7,7 +7,7 @@
 /* The mini player rides on the tab bar: pages leave room for both */
 .app_with_player
 {
-    --tab-bar-height: 160px;
+    --tab-bar-height: calc(var(--tab-bar-base) + 68px);
 }
 
 .main

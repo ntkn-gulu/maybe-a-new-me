@@ -48,7 +48,7 @@
     margin: 0;
     font-family: var(--font-display);
     font-weight: 700;
-    font-size: 40px;
+    font-size: var(--title-size);
     line-height: 1;
     letter-spacing: -0.03em;
     text-transform: uppercase;

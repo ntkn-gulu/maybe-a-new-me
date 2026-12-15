@@ -42,7 +42,7 @@
     border-radius: var(--radius-lg);
     background: var(--tile-face);
     box-shadow:
-        0 7px 0 var(--tile-side),
+        0 var(--tab-depth) 0 var(--tile-side),
         0 18px 34px rgba(60, 45, 25, 0.18),
         inset 0 0 0 1.5px var(--tile-stroke);
 }
@@ -72,7 +72,7 @@
     gap: 8px;
 }
 
-/* Same size and layout as a tab (58px tall, the column's width) */
+/* Same size and layout as a tab (--tab-height tall, the column's width) */
 .tile
 {
     --sk-radius: 11px 15px 10px 14px / 14px 10px 15px 11px;
@@ -83,7 +83,7 @@
     justify-content: center;
     gap: 3px;
     width: 100%;
-    height: 58px;
+    height: var(--tab-height);
     border-radius: var(--radius-md);
     background: var(--tile-face);
     box-shadow: 0 4px 0 var(--tile-side), 0 10px 22px rgba(60, 45, 25, 0.18), inset 0 0 0 1.5px var(--tile-stroke);
@@ -100,7 +100,7 @@
     align-items: center;
     justify-content: center;
     gap: 3px;
-    height: 58px;
+    height: var(--tab-height);
     padding: 0;
     border: none;
     background: none;
@@ -141,9 +141,9 @@
     max-width: 100%;
     overflow: hidden;
     font-family: var(--font-mono);
-    font-size: 9.5px;
+    font-size: var(--tab-label-size);
     font-weight: 700;
-    letter-spacing: 0.08em;
+    letter-spacing: var(--tab-label-tracking);
     text-overflow: ellipsis;
     text-transform: uppercase;
     white-space: nowrap;
